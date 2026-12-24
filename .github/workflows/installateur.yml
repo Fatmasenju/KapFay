@@ -1,6 +1,7 @@
 name: Fabriquer l'installateur KapFay
 
-# Lancé à chaque nouvelle version (étiquette v1.2.3) ou à la main depuis l'onglet Actions.
+# Lancé à chaque nouvelle version (étiquette v1.2.3) ou à la main depuis l'onglet Actions :
+# le numéro vient alors du fichier VERSION, et l'installateur est publié dans Releases sous v<VERSION>.
 on:
   push:
     tags: ['v*']
@@ -56,8 +57,9 @@ jobs:
           path: dist/KapFay-Setup-*.exe
 
       - name: Publier la version (privée, comme le dépôt)
-        if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2
         with:
           files: dist/KapFay-Setup-*.exe
           name: KapFay ${{ env.VERSION_KAPFAY }}
+          tag_name: v${{ env.VERSION_KAPFAY }}
+          target_commitish: ${{ github.sha }}
