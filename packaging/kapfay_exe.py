@@ -21,7 +21,7 @@ def verifier():
     sortie = os.path.join(tempfile.gettempdir(), 'kapfay_verif.txt')
     lignes = []
     try:
-        os.environ['KAPFAY_DOSSIER'] = tempfile.mkdtemp(prefix='kapfay_verif_')
+        os.environ.setdefault('KAPFAY_DOSSIER', tempfile.mkdtemp(prefix='kapfay_verif_'))
         import pandas, numpy, openpyxl, docx, pptx, flask, jinja2, werkzeug  # noqa: F401
         try:
             import python_calamine  # noqa: F401
@@ -31,6 +31,8 @@ def verifier():
         import webview  # noqa: F401
         lignes.append('bibliothèques ok')
         import relance_app
+        import moteur
+        moteur.charger_donnees(moteur.charger_config())   # chemin réel de chargement (cache compris)
         relance_app.charger()
         c = relance_app.app.test_client()
         erreurs = []
@@ -41,6 +43,19 @@ def verifier():
             if code >= 500:
                 erreurs.append(f'{r} -> {code}')
         lignes.append(f'pages : {len(erreurs)} erreur(s) ' + ' ; '.join(erreurs))
+        err_d = list(getattr(relance_app.D(), 'erreurs', []) or [])
+        if os.listdir(os.path.join(os.environ['KAPFAY_DOSSIER'], 'donnees')):   # vraies données : elles doivent se lire sans erreur
+            lignes.append(f'lecture des données : {len(err_d)} erreur(s) ' + ' ; '.join(map(str, err_d)))
+            erreurs += err_d
+            if os.environ.get('KAPFAY_VERIF_COMPLET'):      # génération complète des rapports et de la présentation
+                r = c.post('/rapports/generer', data={'comparer': ''})
+                lignes.append(f'rapports : {r.status_code}')
+                if r.status_code >= 400 or b'class="err"' in r.data:
+                    erreurs.append('rapports')
+                r = c.post('/presentation/generer', data={})
+                lignes.append(f'présentation : {r.status_code}')
+                if r.status_code >= 400:
+                    erreurs.append('présentation')
         ok = not erreurs
     except Exception:
         lignes.append(traceback.format_exc())

@@ -10,6 +10,7 @@ import datetime as dt
 import glob
 import json
 import os
+import sys
 import re
 import shutil
 import subprocess
@@ -386,6 +387,8 @@ def charger_donnees(cfg):
     import pickle
     fichiers = fichiers_donnees(cfg)
     code = os.path.abspath(__file__)   # le cache est aussi invalidé quand le moteur change
+    if not os.path.isfile(code):       # version installée : le code est dans KapFay.exe
+        code = sys.executable
     cle = hashlib.md5((signature_fichiers(fichiers, cfg) + f'|{os.path.getmtime(code)}|{os.path.getsize(code)}').encode()).hexdigest()
     cache = os.path.join(DOSSIER_CACHE, 'cache_donnees.pkl')
     try:

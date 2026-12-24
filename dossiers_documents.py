@@ -638,7 +638,8 @@ def export_collegues(chemin, lignes_dossiers, lignes_echeances):
     for col, w in zip('ABCDEFGH', (9, 36, 12, 22, 14, 14, 12, 12)):
         ws2.column_dimensions[col].width = w
     os.makedirs(os.path.dirname(chemin), exist_ok=True)
-    tmp = chemin + '.tmp.xlsx'
+    import threading as _th
+    tmp = f'{chemin}.{os.getpid()}-{_th.get_ident()}.tmp.xlsx'   # nom unique : deux exports simultanés ne se gênent pas
     import kap_excel
     kap_excel.harmoniser(wb)
     wb.save(tmp)
