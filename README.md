@@ -17,7 +17,7 @@ KapFay tourne en local sur un PC Windows. **Aucune donnée n'est envoyée sur in
 |---|---|---|
 | Code source | ce dépôt GitHub privé | historique de toutes les versions |
 | Installateur | onglet **Releases** du dépôt : `KapFay-Setup-x.y.z.exe` | fabriqué automatiquement par GitHub |
-| Programme installé | `%LOCALAPPDATA%\Programs\KapFay` | remplacé à chaque mise à jour |
+| Programme installé | `%LOCALAPPDATA%\Programs\KapFay` | le code y est compilé dans `KapFay.exe` : aucun fichier source sur le PC |
 | Données du cabinet (dossier de travail) | `OneDrive - kap-expertise\Bureau\COURRIER\outil_relances` | jamais touché par l'installation ni la désinstallation |
 | Choix du dossier de travail | `%APPDATA%\KapFay\emplacement.json` | trouvé automatiquement la première fois |
 | Thème et décorations | `recouvrement\apparence.json` dans le dossier de travail | |
