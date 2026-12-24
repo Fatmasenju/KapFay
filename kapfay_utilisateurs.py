@@ -159,7 +159,7 @@ def cle_secrete():
 MOTS = {
     'fatma': ["La cheffe d'orchestre de KapFay est là : la partition du jour est prête.",
               "Bonjour Fatma ! KapFay a rangé les chiffres, il ne reste plus qu'à briller.",
-              "Superadmin en approche : les tableaux se tiennent droits.",
+              "Te revoilà : les tableaux se tiennent droits.",
               "Tu as construit cet outil pièce par pièce : merci pour tout ce travail."],
     'hai': ["Bonjour Madame Dang. L'essentiel du mois vous attend, préparé avec soin.",
             "Ravie de vous retrouver, Madame Dang. Les chiffres de l'équipe sont à jour.",
@@ -271,12 +271,17 @@ Administratrice (lecture) = tout voir, sans modifier la configuration, les donn�
 Recouvreuse = son portefeuille : suggestions, courriers, dossiers sensibles, encaissements, fiches clients.</p>
 {% endblock %}"""
 
-COULEURS = {'superadmin': '#B4532A', 'admin': '#C99A3F', 'direction': '#135565', 'recouvreuse': '#3AA39A'}
+COULEURS = {'superadmin': '#3AA39A', 'admin': '#C99A3F', 'direction': '#135565', 'recouvreuse': '#3AA39A'}
+
+
+def role_affiche(role):
+    """Rôle montré aux autres : la super-admin apparaît comme recouvreuse (ses droits ne changent pas)."""
+    return ROLES['recouvreuse'] if role == 'superadmin' else ROLES.get(role, role)
 
 
 def _carte(x):
     return dict(x, ini=initiales(x), affiche=(f"{x.get('prenom', '')} {x.get('nom', '')}".strip()),
-                role_lib=ROLES.get(x['role'], x['role']), couleur=COULEURS.get(x['role'], '#6b7685'))
+                role_lib=role_affiche(x['role']), couleur=COULEURS.get(x['role'], '#6b7685'))
 
 
 def courant():
@@ -292,7 +297,7 @@ def installer(app, rendre, m=None, ETAT=None):
     gl['kf_peut'] = lambda url: peut(courant(), url)
     gl['kf_mot_du_jour'] = lambda: mot_du_jour(courant())
     gl['kf_initiales'] = lambda: initiales(courant() or {})
-    gl['kf_role_lib'] = lambda: ROLES.get((courant() or {}).get('role'), '')
+    gl['kf_role_lib'] = lambda: role_affiche((courant() or {}).get('role'))
     gl['kf_nom_affiche'] = lambda: nom_affiche(courant())
     gl['kf_couleur'] = lambda: COULEURS.get((courant() or {}).get('role'), '#6b7685')
 
