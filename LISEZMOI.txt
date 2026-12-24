@@ -1,0 +1,68 @@
+OUTIL DE RELANCES KAP
+=====================
+
+DÉMARRER
+  Double-clic sur LANCER_RELANCES.bat. Le navigateur s'ouvre sur http://127.0.0.1:5055
+  Laisse la fenêtre noire ouverte pendant que tu travailles (la fermer arrête l'outil).
+
+CHAQUE FOIS
+  1. Exporte de Guindy : factures_XX.xlsx, prestationnotehonoraires_XX.xlsx,
+     prestationventeservices_XX.xlsx et tiers.xlsx.
+  2. Dépose-les dans le dossier "donnees" (ou page Données > Envoyer), avec le fichier
+     de suivi des courriers (Suivi_Letter_Relance...xlsx). Clique « Recharger ».
+     L'outil prend toujours le fichier le plus récent de chaque type.
+  3. Page Suggestions : le courrier que chaque client devrait recevoir. Coche, puis
+     « Générer les courriers cochés ».
+     Pages Courrier 1 à 5 : tous les clients d'un niveau. « Tout cocher », ou coche à la main,
+     choisis le modèle par client (à contrat / sans contrat…) puis génère.
+  4. Page résultat : télécharge le zip (Word + PDF), le récapitulatif Excel des envois
+     (emails, montants, objets de mail pour Power Automate), puis
+     « Ajouter au fichier de suivi » pour enregistrer les courriers dans le suivi.
+
+RÈGLES DE SUGGESTION (modifiables dans Paramètres)
+  - Pas de relance sous 10 000 FCFA, ni si la plus vieille pièce a moins de 30 jours.
+  - Aucun courrier dans le suivi -> Courrier 1.
+  - Sinon : courrier suivant une fois le délai d'attente passé
+    (15 j après le 1, 15 j après le 2, 10 j après le 3, 15 j après le 4).
+  - Retour au Courrier 1 si toutes les impayées sont postérieures au dernier courrier
+    (ancien dossier réglé) ou si le dernier courrier a plus de 120 jours.
+  - Après le Courrier 5 : statut « Contentieux » (plus de courrier, dossier au conseil).
+  - KAP CONSEIL exclu. Clients exclus et clients sans contrat : à saisir dans Paramètres.
+
+LES 5 COURRIERS
+  1 Rappel n°1                       (tableau dans le courrier)
+  2 Rappel n°2                       à contrat / sans contrat
+  3 Suspension                       prestations ou collaboration (à contrat) / sans contrat
+  4 Résiliation + mise en demeure    à contrat / sans contrat
+  5 Confirmation de résiliation
+  Les modèles sont dans "modeles". Tu peux les modifier dans Word en gardant les balises
+  {{CLIENT}} {{ADRESSE}} {{DATE}} {{REF}} {{MONTANT}} {{DATE_LIMITE}} {{DECLARATIONS}}
+  {{REF_PRECEDENT}} {{DATE_PRECEDENT}} {{FIN_DELAI_PRECEDENT}}.
+  Le tableau des factures est rempli automatiquement (tableau qui commence par « N° de facture »).
+
+PDF
+  Les PDF sont produits si LibreOffice est installé. Sinon, seulement les fichiers Word.
+
+RAPPORTS & KPI  (menu 📊)
+  Dépose aussi l'extract des règlements (reglements_XX.xlsx) dans "donnees" (paiementfactures en plus si possible).
+  « Générer les rapports » recalcule les fichiers de référence sur la période en cours,
+  plus le fichier « Efficacité des relances » :
+  rapport de recouvrement, rapport de flux, KPI objectif vs réalisé (classement RANK).
+  Les fichiers sont dans recouvrement\sorties et téléchargeables depuis la page.
+  Paramètres (taux, seuils, répartition client → recouvreuse, types de service) : recouvrement\parametres_recouvrement.xlsx
+  Nouvelle période : en bas de la page, choisir le rapport qui sert de stock d'ouverture et la date de début.
+
+EFFICACITÉ DES RELANCES  (menu 📈)
+  Pour chaque courrier du fichier de suivi : dû du client à la date du courrier, paiements reçus sous 15 / 30 / 45 jours,
+  délai du premier paiement, comparaison avec les 30 jours précédents. Par niveau et par recouvreuse. Export Excel.
+
+PV AGO / AGE  (menu 🏛️)
+  Honoraires KAP et droits d'enregistrement des PV d'assemblée (AGO et AGE).
+  Dépose dans "donnees" : reglements, prestationventeservices, factures, prestationnotehonoraires,
+  devis (devis_all_XX.xlsx), le journal des débours (debours_XX.xlsx) et, si possible,
+  entreesortiecaisses.xlsx. La page lit toute seule le fichier le plus récent de chaque type et calcule.
+  Boutons : « Rapport complet (Excel) » et « Rapports Juridique AGO + AGE » (un fichier par type, avec
+  un onglet « Exercice précédent » pour les PV dont le devis / la NH finit par -25).
+  Campagne par défaut : du 01/06 au 31/12 (modifiable dans la page).
+  Droits d'enregistrement : entrée de débours = droit payé par le client, sortie = droit versé aux impôts.
+  Fichiers du module : kapfay_pv.py et assets\pv\. Copie des fichiers d'avant : sauvegarde_avant_pv\.

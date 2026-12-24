@@ -1,0 +1,13 @@
+{
+  "statuts": [
+    {
+      "cc": "C0001",
+      "statut": "En moratoire",
+      "note": "Exemple fictif",
+      "complement": 0
+    }
+  ],
+  "actions": "Relancer les factures de plus de 15 jours | Recouvreuses | En continu",
+  "decisions": "Valider la liste contentieux | Exemple fictif",
+  "prochain_point": "dans 3 semaines"
+}

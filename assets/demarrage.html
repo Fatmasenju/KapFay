@@ -1,0 +1,19 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>KapFay</title><link rel="icon" href="favicon.png"></head>
+<body style="margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#102e38;font-family:Segoe UI,Arial,sans-serif;color:#e2eaed">
+<div style="text-align:center"><img src="kapfay.png" style="width:120px;height:120px;border-radius:22px">
+<p id="t" style="margin-top:22px;letter-spacing:.3em;font-size:13px;opacity:.85">DÉMARRAGE…</p>
+<p id="e" style="display:none;max-width:420px;font-size:13px;line-height:1.5;color:#f3c4c0">KapFay met plus de temps que prévu à démarrer.<br>
+Ferme cette fenêtre et lance <b>LANCER_RELANCES.bat</b> dans le dossier outil_relances pour voir le message d'erreur.</p></div>
+<script>
+const debut=Date.now();
+let fini=false;
+function sonde(p){return new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(p);i.onerror=ko;
+  i.src='http://127.0.0.1:'+p+'/assets/favicon.png?'+Date.now();setTimeout(ko,1500);});}
+function essai(){
+  if(fini)return;
+  Promise.any([5055,5056,5057,5058,5059].map(sonde))
+    .then(p=>{fini=true;location.replace('http://127.0.0.1:'+p+'/');})
+    .catch(()=>{ if(Date.now()-debut>45000){document.getElementById('e').style.display='block';} setTimeout(essai,400); });
+}
+essai();
+</script></body></html>

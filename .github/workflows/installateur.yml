@@ -1,0 +1,63 @@
+name: Fabriquer l'installateur KapFay
+
+# Lancé à chaque nouvelle version (étiquette v1.2.3) ou à la main depuis l'onglet Actions.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Version
+        shell: pwsh
+        run: |
+          $v = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}".TrimStart('v') } else { (Get-Content VERSION).Trim() }
+          Set-Content VERSION $v
+          "VERSION_KAPFAY=$v" | Out-File -FilePath $env:GITHUB_ENV -Append
+          $p = $v.Split('.') + @('0','0','0','0')
+          $t = "VSVersionInfo(ffi=FixedFileInfo(filevers=($($p[0]),$($p[1]),$($p[2]),0),prodvers=($($p[0]),$($p[1]),$($p[2]),0)),kids=[StringFileInfo([StringTable('040C04B0',[StringStruct('CompanyName','KAP Expertise'),StringStruct('FileDescription','KapFay'),StringStruct('FileVersion','$v'),StringStruct('ProductName','KapFay'),StringStruct('ProductVersion','$v')])]),VarFileInfo([VarStruct('Translation',[1036,1200])])])"
+          Set-Content packaging\version_info.txt $t
+
+      - name: Bibliothèques
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller pythonnet
+
+      - name: KapFay.exe
+        run: pyinstaller packaging/KapFay.spec --noconfirm --distpath dist --workpath build
+
+      - name: Vérification (bibliothèques et toutes les pages)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath dist\KapFay\KapFay.exe -ArgumentList '--verifier' -Wait -PassThru
+          Get-Content "$env:TEMP\kapfay_verif.txt"
+          if ($p.ExitCode -ne 0) { exit 1 }
+
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DVersionKapFay=$env:VERSION_KAPFAY" packaging\installateur.iss
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KapFay-Setup-${{ env.VERSION_KAPFAY }}
+          path: dist/KapFay-Setup-*.exe
+
+      - name: Publier la version (privée, comme le dépôt)
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/KapFay-Setup-*.exe
+          name: KapFay ${{ env.VERSION_KAPFAY }}

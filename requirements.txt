@@ -1,0 +1,7 @@
+flask>=2.2
+pandas>=1.5
+openpyxl>=3.0
+python-docx>=0.8
+python-calamine
+python-pptx
+pywebview; sys_platform == 'win32'

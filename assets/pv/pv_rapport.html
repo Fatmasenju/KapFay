@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rapport PV AGO / AGE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Layout : bandeau de réglages, 4 zones de dépôt, synthèse AGO|AGE, tableau filtrable */
+  --ink:#16233b; --muted:#5d6a80; --bg:#f3f5f9; --panel:#ffffff; --line:#d9dfea;
+  --accent:#1f3864; --accent-soft:#e3e9f5;
+  --ok:#1e7a46; --ok-bg:#dcf2e4; --ko:#b3261e; --ko-bg:#fbe0de; --warn:#8a5a00; --warn-bg:#fdf0cf;
+  --display:"IBM Plex Sans Condensed","Arial Narrow",Arial,sans-serif;
+  --body:"IBM Plex Sans",Arial,Helvetica,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --ink:#e6ebf4; --muted:#9aa6bb; --bg:#0f1522; --panel:#182134; --line:#2a3650;
+  --accent:#8fb0ec; --accent-soft:#22314f;
+  --ok:#7fd6a0; --ok-bg:#163826; --ko:#ff9d94; --ko-bg:#4a1c19; --warn:#f3c96b; --warn-bg:#40320f; color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --ink:#e6ebf4; --muted:#9aa6bb; --bg:#0f1522; --panel:#182134; --line:#2a3650;
+  --accent:#8fb0ec; --accent-soft:#22314f;
+  --ok:#7fd6a0; --ok-bg:#163826; --ko:#ff9d94; --ko-bg:#4a1c19; --warn:#f3c96b; --warn-bg:#40320f; color-scheme:dark;}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--body)}
+main{max-width:1200px;margin:0 auto;padding:24px 16px 48px;display:flex;flex-direction:column;gap:20px}
+h1,h2{font-family:var(--display);margin:0;text-wrap:balance}
+h1{font-size:26px;letter-spacing:.2px}
+h2{font-size:17px;color:var(--accent);text-transform:uppercase;letter-spacing:.6px}
+.sub{color:var(--muted);margin:4px 0 0;max-width:75ch}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.drops{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.drop{border:1.5px dashed var(--line);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:6px;cursor:pointer;background:var(--panel);transition:border-color .15s,background .15s}
+.drop:hover,.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.drop:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.drop.loaded{border-style:solid;border-color:var(--ok)}
+.drop.err{border-style:solid;border-color:var(--ko)}
+.drop b{font-family:var(--display);font-size:15px}
+.drop .hint{color:var(--muted);font-size:12px}
+.drop .st{font-size:12px;font-weight:600}
+.drop.loaded .st{color:var(--ok)} .drop.err .st{color:var(--ko)}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);font-weight:500}
+label.f input,select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button{font:600 14px var(--body);border-radius:6px;padding:9px 16px;cursor:pointer;border:1px solid var(--accent);background:var(--accent);color:var(--panel)}
+button.sec{background:transparent;color:var(--accent)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.msg{font-size:13px;color:var(--muted)} .msg.bad{color:var(--ko)} .msg.good{color:var(--ok)}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--accent);border-radius:8px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.kpi{display:flex;flex-direction:column}
+.kpi .v{font:700 22px var(--display);font-variant-numeric:tabular-nums}
+.kpi .l{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+.bar{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--line)}
+.bar span{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--muted)}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--panel);max-height:560px}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th{position:sticky;top:0;background:var(--accent);color:var(--panel);text-align:left;font-weight:600;padding:8px;white-space:nowrap;z-index:1}
+td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pill{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11.5px;font-weight:600;white-space:nowrap}
+.p-ok{background:var(--ok-bg);color:var(--ok)} .p-ko{background:var(--ko-bg);color:var(--ko)} .p-warn{background:var(--warn-bg);color:var(--warn)}
+.tag{font:700 11px var(--display);letter-spacing:.5px;color:var(--accent);background:var(--accent-soft);border-radius:4px;padding:1px 6px}
+.obs{color:var(--muted);font-size:11.5px;max-width:420px}
+details{font-size:13px;color:var(--muted)} details summary{cursor:pointer;color:var(--accent);font-weight:600}
+details ul{margin:8px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:4px;max-width:90ch}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Rapport PV AGO / AGE – honoraires KAP et droits d'enregistrement</h1>
+    <p class="sub">Dépose tes exports Guindy (.xlsx) : règlements, factures, NH, devis et journal des débours. Le calcul se fait dans ton navigateur, aucun fichier n'est envoyé. Tu obtiens le rapport complet en Excel et les deux rapports pour le Juridique.</p>
+  </header>
+
+  <section class="panel" aria-labelledby="t-files">
+    <h2 id="t-files">1. Exports Guindy</h2>
+    <div class="drops" id="drops"></div>
+    <div class="row" id="kf-row" hidden>
+      <button id="b-kf" type="button" class="sec">Recharger depuis le dossier Données</button>
+      <span id="kf-msg" class="msg"></span>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="t-set">
+    <h2 id="t-set">2. Paramètres de la campagne</h2>
+    <div class="settings">
+      <label class="f" for="s-year">Campagne (année)<input id="s-year" type="number" min="2020" max="2100"></label>
+      <label class="f" for="s-ago-start">AGO : début de campagne<input id="s-ago-start" type="date"></label>
+      <label class="f" for="s-ago-end">AGO : fin de campagne<input id="s-ago-end" type="date"></label>
+      <label class="f" for="s-age-start">AGE : début de campagne<input id="s-age-start" type="date"></label>
+      <label class="f" for="s-age-end">AGE : fin de campagne<input id="s-age-end" type="date"></label>
+      <label class="f" for="s-droit">Droit d'enregistrement (F)<input id="s-droit" type="number" step="1000"></label>
+      <label class="f" for="s-tol">Tolérance frais Wave/OM (F)<input id="s-tol" type="number" step="500"></label>
+      <label class="f" for="s-win">Droit accepté jusqu'à N jours avant le PV<input id="s-win" type="number" min="0"></label>
+    </div>
+    <details>
+      <summary>Règles appliquées</summary>
+      <ul>
+        <li>Un PV est repéré par son libellé : « extraordinaire » ou « AGE » pour l'AGE ; « ordinaire » ou « AGO » avec « procès-verbal », « PV » ou « assemblée » pour l'AGO. Les conventions et autres prestations sont ignorées.</li>
+        <li>Factures : le format détaillé donne les libellés ; le format normal confirme le statut de paiement au niveau de la facture et retrouve, par leur NH, les factures de PV absentes du format détaillé. Les deux peuvent être déposés ensemble ; chaque fichier est rangé dans la bonne case automatiquement.</li>
+        <li>Une facture est retenue une fois, avec ses avoirs exclus. Une NH déjà transformée en facture et un devis déjà transformé (colonne Contrat) ne sont pas comptés deux fois.</li>
+        <li>Devis restant = honoraires non facturés, donc non payés.</li>
+        <li>Avec le journal des débours : une entrée liée à un PV (« PV AGO », « PV AGE », « D.E »…) = droit payé par le client ; une sortie = droit transmis pour l'enregistrement. Les lignes « MONNAIE », contrats de bail, conventions et pénalités sont écartées. Un montant de 160 000 F compte pour deux droits.</li>
+        <li>Sans journal : débours (pièce DEB des règlements) égal au droit, à la tolérance près, encaissé au plus N jours avant le PV ou après, sans mention de l'autre type d'AG ; ou mention « D.E / droit » dans le règlement des honoraires du PV. Chaque débours ne sert qu'à un seul PV (AGO et AGE confondus).</li>
+        <li>Une mention d'il y a deux ans ou plus (ex. « PV AGO 2024 » en 2026) n'est jamais comptée. Une mention de l'an dernier (« AGO 2025 ») peut viser l'exercice 2025, donc la campagne en cours : elle va d'abord au PV de l'an dernier s'il en reste un sans droit, sinon au PV de cette année.</li>
+        <li>Droits de l'année passée : les PV de l'année précédente (et ceux datés avant le début de campagne) gardent les débours les plus proches de leur date. « BILAN 2025 » n'est pas une mention d'année de PV.</li>
+        <li>Caisse (facultatif) : les mouvements « Débours clients » dont le n° ES n'est pas encore dans le journal des débours sont ajoutés. Sans libellé, ils ne comptent que s'ils font le montant d'un ou plusieurs droits (78 000 à 80 000 F par droit, ex. 316 800 F = 4 droits nets de frais Wave), et c'est signalé en observation.</li>
+        <li>« À vérifier » : débours encaissé dans la campagne mais avant la fenêtre, ou montant entre 70 000 F et le droit moins la tolérance.</li>
+        <li>PV de l'exercice précédent : tout devis ou NH dont le code finit par l'année passée (-25 en 2026), même facturé cette année, et tout document daté de l'an dernier. Ils sont listés à part (onglet « Exercice précédent » et filtre Campagne), jamais mélangés à la campagne en cours.</li>
+        <li>Les documents de l'année datés avant le début de campagne vont dans l'onglet « Hors période ». Une facture ou une NH issue d'un devis ou d'une NH d'une année passée (code finissant par -25 pour 2025, colonne Contrat ou Note honoraire) y va aussi, quelle que soit sa date : elle appartient à la campagne précédente.</li>
+      </ul>
+    </details>
+    <div class="row">
+      <button id="b-run" type="button" disabled>Calculer le rapport</button>
+      <button id="b-xlsx" type="button" class="sec" disabled>Rapport complet (Excel)</button>
+      <button id="b-juri" type="button" class="sec" disabled>Rapports Juridique AGO + AGE</button>
+      <span id="msg" class="msg" role="status">Ajoute au moins les règlements et un export de documents.</span>
+    </div>
+  </section>
+
+  <section id="res" class="panel" aria-labelledby="t-res" hidden>
+    <h2 id="t-res">3. Résultat</h2>
+    <div class="sum" id="sum"></div>
+    <div class="row">
+      <label class="f" for="f-camp">Campagne<select id="f-camp"><option value="cur">Campagne en cours</option><option value="prev">Exercice précédent (-25)</option></select></label>
+      <label class="f" for="f-type">Type<select id="f-type"><option value="">AGO et AGE</option><option>AGO</option><option>AGE</option></select></label>
+      <label class="f" for="f-sit">Situation<select id="f-sit"><option value="">Toutes</option></select></label>
+      <label class="f" for="f-q" style="flex:1;min-width:180px">Recherche client<input id="f-q" type="search" placeholder="Nom ou code client"></label>
+      <span id="count" class="msg"></span>
+    </div>
+    <div class="tablewrap"><table id="tbl"><thead><tr>
+      <th>Type</th><th>Client</th><th>Document</th><th>Date</th><th>Honoraires</th><th>Reste hono.</th><th>Droit</th><th>Droit payé</th><th>Versé aux impôts</th><th>Situation</th><th>Observations</th>
+    </tr></thead><tbody></tbody></table></div>
+  </section>
+</main>
+
+<script id="preload" type="application/json">null</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<script>
+"use strict";
+/* ================= Lecture des exports ================= */
+const norm = s => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/[’']/g,"'").replace(/\s+/g," ").trim();
+const SLOTS = [
+  {id:"reg", title:"Règlements", hint:"Export « Règlements » (obligatoire)", need:["numero de piece","montant"]},
+  {id:"fac", title:"Factures – format détaillé", hint:"Export « Prestations vente services » (une ligne par prestation, avec libellé)", need:["code"]},
+  {id:"fac2", title:"Factures – format normal", hint:"Export « Liste des factures » (une ligne par facture) : confirme les paiements", need:["code"]},
+  {id:"nh",  title:"Notes d'honoraires (NH)", hint:"Export de la liste des NH", need:["code","libelle"]},
+  {id:"dev", title:"Devis", hint:"Export « Liste des devis »", need:["code","libelle"]},
+  {id:"deb", title:"Débours (journal)", hint:"Export « Débours », onglet Journal : source des droits d'enregistrement", need:["code","montant entree","montant sortie"]},
+  {id:"cai", title:"Entrées / sorties caisse", hint:"Export « Entrée sortie caisses » : droits passés en caisse mais pas encore saisis en débours", need:["code","motif"]},
+];
+const COLS = {
+  code:["code"], date:["date"], client:["client"], cc:["code client"], lib:["libelle","designation","description"],
+  ttc:["total ttc","montant ttc","ttc","montant"], etat:["etat paiement","etat","statut"], paye:["montant deja paye","montant paye","deja paye"],
+  reste:["solde ttc restant","reste a payer","restant","solde"], ent:["entite","societe de facturation","societe"],
+  collab:["collaborateur"], contrat:["contrat","devis"], nh:["note honoraire","note d'honoraire","nh"], avoir:["code avoir"],
+  piece:["numero de piece","piece"], montant:["montant"], ref:["reference","libelle"], tp:["type de paiement"], by:["cree par","saisi par"], cin:["montant entree"], cout:["montant sortie"], valid:["etat"], motif:["motif"], mtype:["type"], jref:["reference code"]
+};
+function toDate(v){
+  if(v instanceof Date && !isNaN(v)) return new Date(v.getFullYear(),v.getMonth(),v.getDate());
+  if(typeof v==="number" && v>20000 && v<80000){const d=new Date(Math.round((v-25569)*864e5));return new Date(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate());}
+  const m=String(v??"").match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);
+  if(m){let y=+m[3]; if(y<100) y+=2000; return new Date(y,+m[2]-1,+m[1]);}
+  const m2=String(v??"").match(/(\d{4})-(\d{2})-(\d{2})/); if(m2) return new Date(+m2[1],+m2[2]-1,+m2[3]);
+  return null;
+}
+const num = v => { if(typeof v==="number") return v; const s=String(v??"").replace(/[^\d,.\-]/g,"").replace(/\s/g,"").replace(",","."); const n=parseFloat(s); return isNaN(n)?0:n; };
+function parseSheet(ab){
+  const wb=XLSX.read(ab,{type:"array",cellDates:true});
+  const ws=wb.Sheets[wb.SheetNames[0]];
+  const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null});
+  let h=-1;
+  for(let i=0;i<Math.min(rows.length,40);i++){const r=rows[i].map(norm); if(r.includes("code") && r.filter(Boolean).length>=5){h=i;break;}}
+  if(h<0) throw new Error("ligne d'en-tête introuvable (colonne « Code » attendue)");
+  const head=rows[h].map(norm);
+  const idx={};
+  for(const [k,cands] of Object.entries(COLS)){
+    let j=-1;
+    for(const c of cands){ j=head.indexOf(c); if(j>=0) break; }
+    if(j<0 && k!=="mtype") for(const c of cands){ j=head.findIndex(x=>x && x.includes(c) && !(k==="code"&&x!=="code") && !(k==="client"&&x.includes("code"))); if(j>=0) break; }
+    if(j>=0) idx[k]=j;
+  }
+  const out=[];
+  for(const r of rows.slice(h+1)){
+    if(!r || r.every(x=>x===null||x==="")) continue;
+    const o={}; for(const [k,j] of Object.entries(idx)) o[k]=r[j];
+    if(!o.code) continue;
+    out.push(o);
+  }
+  return {rows:out, head, idx};
+}
+
+/* ================= Moteur de calcul (fonction pure) ================= */
+function kindOf(lib){
+  const s=norm(lib);
+  if(!s) return null;
+  const pvish=/proces|\bpv\b|assemblee|\bag[oem]\b|\bpvag[oem]\b/.test(s);
+  if(/convention|abandon de creance|compte courant/.test(s) && !/proces|\bpv\b/.test(s)) return null;
+  if(/mixte|\bagm\b/.test(s) && pvish) return "AGO"; // AG Mixte (ordinaire + extraordinaire en une assemblée) : un seul PV, suivi avec les AGO
+  if(/extraordinaire|\bage\b/.test(s) && pvish) return "AGE";
+  if((/ordinaire|\bago\b/.test(s)) && pvish) return "AGO";
+  return null;
+}
+const RE_DE=/d\.\s?e\b|droit|enreg|\bde\s*\+|\+\s*de\b/i;
+const day=864e5, fmt=d=>d?String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0")+"/"+d.getFullYear():"";
+const F=n=>Math.round(n).toLocaleString("fr-FR").replace(/ | /g," ");
+const isPaid=s=>/^paye/.test(norm(s));
+
+// année d'origine d'un devis ou d'une NH : suffixe du code (DEV-KE-0399-25 → 2025). Les contrats (CNT-…) et factures ne comptent pas.
+function origYear(c){ const m=String(c??"").trim().match(/^(DEV|NH)\b.*-(\d{2})$/i); return m?2000+ +m[2]:0; }
+function compute(data, P){
+  const reg=(data.reg||[]).map(r=>({piece:String(r.piece??"").trim(),code:r.code,d:toDate(r.date),cc:String(r.cc??"").trim(),client:r.client,m:num(r.montant),ref:String(r.ref??""),tp:r.tp,by:r.by}));
+  const regByPiece=new Map(); for(const g of reg){ if(!regByPiece.has(g.piece)) regByPiece.set(g.piece,[]); regByPiece.get(g.piece).push(g); }
+  const docs=[];
+  const fac=(data.fac||[]).filter(r=>kindOf(r.lib));
+  const facNH=new Set(), facContrat=new Set();
+  const clean=v=>{ const t=String(v??"").trim(); return t&&t!=="--"?t:""; };
+  for(const r of fac){ if(clean(r.nh)) facNH.add(clean(r.nh)); if(clean(r.contrat)) facContrat.add(clean(r.contrat)); }
+  // format normal : une ligne par facture → statut de paiement au niveau facture, et lien facture ↔ NH / devis
+  const list=new Map();
+  for(const r of (data.fac2||[])){ const c=clean(r.code); if(!c) continue; list.set(c,r); if(clean(r.nh)) facNH.add(clean(r.nh)); if(clean(r.contrat)) facContrat.add(clean(r.contrat)); }
+  const listPaid=r=>{ if(!r) return null; const p=num(r.paye), t=num(r.ttc); if(isPaid(r.etat) || (r.reste!=null && num(r.reste)===0 && p>0)) return "Payé"; return p>0?"Partiel":"Non payé"; };
+  const facDone=new Set();
+  for(const r of fac){
+    const ttc=num(r.ttc); const code=String(r.code).trim();
+    if(ttc<=0 || /AVR/i.test(code) || (r.avoir && norm(r.avoir)!=="--" && norm(r.avoir)!=="")) continue;
+    const regs=[...(regByPiece.get(code)||[])]; const nhc=r.nh&&norm(r.nh)!=="--"?String(r.nh).trim():""; if(nhc) regs.push(...(regByPiece.get(nhc)||[]));
+    const L=list.get(code), lp=listPaid(L);
+    // les règlements peuvent être plus récents que l'export des factures : facture soldée par ses règlements = payée
+    const sumReg=regs.reduce((t,g)=>t+g.m,0), total=L?num(L.ttc):ttc;
+    const paid=(lp?lp==="Payé":(isPaid(r.etat) || (r.reste!=null && num(r.reste)===0 && num(r.paye)>0))) || (sumReg>0 && sumReg>=total-1);
+    if(L && clean(L.avoir)) continue;
+    facDone.add(code);
+    docs.push({type:kindOf(r.lib),src:"Facture",code,nh:nhc,orig:origYear(r.contrat)||origYear(nhc),origRef:origYear(r.contrat)?String(r.contrat).trim():nhc,d:toDate(r.date),cc:String(r.cc??"").trim(),client:r.client,ent:r.ent||"",lib:r.lib,collab:"",ttc,
+      hpay:paid?ttc:Math.min(ttc,Math.max(0,num(r.paye))),hst:paid?"Payé":(num(r.paye)>0?"Partiel":"Non payé"),regs});
+  }
+  const nhRows=(data.nh||[]).filter(r=>kindOf(r.lib));
+  const nhContrat=new Set();
+  for(const r of nhRows){
+    const code=String(r.code).trim(); if(facNH.has(code)) continue;
+    if(r.contrat) nhContrat.add(String(r.contrat).trim());
+    const ttc=num(r.ttc); if(ttc<=0) continue;
+    const regs=regByPiece.get(code)||[]; const sumReg=regs.reduce((a,g)=>a+g.m,0);
+    const pay=Math.max(num(r.paye),sumReg);
+    const paid=isPaid(r.etat) || pay>=ttc-1;
+    docs.push({type:kindOf(r.lib),src:"NH",code,nh:code,orig:origYear(r.contrat)||origYear(code),origRef:origYear(r.contrat)?String(r.contrat).trim():code,d:toDate(r.date),cc:String(r.cc??"").trim(),client:r.client,ent:r.ent||"",lib:r.lib,collab:r.collab||"",ttc,
+      hpay:paid?ttc:Math.min(ttc,pay),hst:paid?"Payé":(pay>0?"Partiel":"Non payé"),regs});
+  }
+  // factures absentes du format détaillé : repérées par leur NH de PV (format normal + export NH)
+  if(list.size){
+    const nhPV=new Map(); for(const r of (data.nh||[])){ const k=kindOf(r.lib); if(k) nhPV.set(String(r.code).trim(),r); }
+    const devPV=new Map(); for(const r of (data.dev||[])){ const k=kindOf(r.lib); if(k) devPV.set(String(r.code).trim(),r); }
+    for(const [code,L] of list){
+      if(facDone.has(code) || /AVR/i.test(code) || clean(L.avoir) || num(L.ttc)<=0) continue;
+      const src=nhPV.get(clean(L.nh))||devPV.get(clean(L.contrat)); if(!src) continue;
+      const ttc=Math.min(num(src.ttc)||num(L.ttc),num(L.ttc)); const lp=listPaid(L); const nhc=clean(L.nh);
+      const regs=[...(regByPiece.get(code)||[]),...(nhc?(regByPiece.get(nhc)||[]):[])];
+      docs.push({type:kindOf(src.lib),src:"Facture",code,nh:nhc,orig:origYear(L.contrat)||origYear(nhc),origRef:origYear(L.contrat)?clean(L.contrat):nhc,d:toDate(L.date),cc:String(L.cc??"").trim(),client:L.client,ent:L.ent||"",lib:src.lib,collab:src.collab||"",ttc,
+        hpay:lp==="Payé"?ttc:Math.min(ttc,Math.max(0,num(L.paye))),hst:lp,regs});
+    }
+  }
+  for(const r of (data.dev||[]).filter(r=>kindOf(r.lib))){
+    const code=String(r.code).trim(); if(facContrat.has(code)||nhContrat.has(code)) continue;
+    docs.push({type:kindOf(r.lib),src:"Devis (non facturé)",code,nh:"",orig:origYear(code),origRef:code,d:toDate(r.date),cc:String(r.cc??"").trim(),client:r.client,ent:r.ent||"",lib:r.lib,collab:r.collab||"",ttc:num(r.ttc),hpay:0,hst:"Non payé",regs:[]});
+  }
+  // périmètre
+  const per={AGO:[P.agoStart,P.agoEnd],AGE:[P.ageStart,P.ageEnd]};
+  const prevFrom=new Date(P.year-1,0,1);
+  const camp=[], hors=[], prev=[], prevCamp=[];
+  for(const x of docs){ if(!x.d) continue; const [a,b]=per[x.type];
+    // PV de l'exercice précédent : devis / NH d'une année passée (code en -25), ou document daté de l'an dernier
+    const old=(x.orig && x.orig<P.year) || (!x.orig && x.d.getFullYear()<P.year);
+    if(old){ if(x.d>=prevFrom){ prev.push(x); prevCamp.push(x);
+        const y=x.orig||x.d.getFullYear();
+        x.why=x.src.startsWith("Devis")?`Devis ${y} toujours non facturé`:x.orig&&x.d.getFullYear()===P.year?`${/^NH/i.test(x.origRef)?"NH":"Devis"} ${y} (${x.origRef}) facturé en ${P.year}`:`${x.src} ${x.d.getFullYear()}${x.origRef?" ("+x.origRef+")":""}`; }
+      continue; }
+    if(x.d>=a && x.d<=b) camp.push(x);
+    else if(x.d<a && x.d>=prevFrom){ prev.push(x); x.why="Daté avant le début de campagne"; hors.push(x); } }
+  // droits
+  const lo=P.droit-P.tol;
+  const nearMult=m=>{ const u=Math.round(m/P.droit); return u>=1 && m>=u*lo && m<=u*P.droit+P.tol ? u : 0; };
+  // une année antérieure citée après AGO / AGE / PV / D.E / droit = droit d'une campagne passée ("BILAN 2025" ne compte pas)
+  const oldYear=ref=>{ const re=/(?:\bAG[OEM]\b|\bPV\b|D\.\s?E\b|DROITS?|ENREG\w*|\bEX\b)[^0-9]{0,25}((?:19|20)?\d{2})\b/gi; let m; while((m=re.exec(ref))){ let y=+m[1]; if(y<100) y+=2000; if(y>=2015 && y<P.year-1) return y; } return 0; };
+  // « AGO 2025 » payé en 2026 peut viser l'exercice 2025 (campagne en cours) : seulement une préférence pour le PV de l'an dernier
+  const lastYear=ref=>{ const re=/(?:\bAG[OEM]\b|\bPV\b|D\.\s?E\b|DROITS?|ENREG\w*|\bEX\b)[^0-9]{0,25}((?:19|20)?\d{2})\b/gi; let m; while((m=re.exec(ref))){ let y=+m[1]; if(y<100) y+=2000; if(y===P.year-1) return true; } return false; };
+  const tagOf=ref=>{ const age=/(?:\b|PV)AGE\b|EXTRAORD|CONTINUIT/i.test(ref), ago=/(?:\b|PV)AGO\b|(?:\b|PV)AGM\b|ORDINAIRE|MIXTE/i.test(ref.replace(/EXTRAORDINAIRE/ig,"")); return age&&!ago?"AGE":ago&&!age?"AGO":""; };
+  const PVREL=/\bPV\b|\bPVAG[OEM]\b|\bAG[OEM]\b|PROCES|D\.\s?E\b|DROITS?\s+D.?\s?ENREG|ENREGISTREMENT\s+(DU\s+|DE\s+|DES\s+)?PV|EXTRAORD|ORDINAIRE/i;
+  const PVEXCL=/DISSOLU|CONVENTION|ABANDON|\bCCA\b|\bCCC\b|QUITUS|PENALIT/i;
+  // une entrée « MONNAIE » est un retour de monnaie, pas un paiement ; une sortie « PV AGO / MONNAIE PV » reste une transmission
+  const pvRelated=(ref,isIn)=>PVREL.test(ref) && !PVEXCL.test(ref) && !(isIn && /MONNAIE/i.test(ref)) && !(/CONTRAT|BAIL|HEBERG/i.test(ref) && !/\bPV\b|\bAG[OE]\b/i.test(ref));
+  // entrées (droit payé par le client) et sorties (droit transmis pour l'enregistrement)
+  const ins=[], outs=[]; let sid=0;
+  const useJournal=!!(data.deb&&data.deb.length)||!!(data.cai&&data.cai.length);
+  // caisse : mouvements « Débours clients » dont le n° ES n'apparaît pas encore dans le journal des débours
+  const jrefs=new Set((data.deb||[]).map(r=>String(r.jref??"").trim()).filter(Boolean));
+  const caisseRows=(data.cai||[]).filter(r=>/debours/i.test(norm(r.motif)) && !jrefs.has(String(r.code).trim()) && String(r.cc??"").trim() && String(r.cc).trim()!=="--")
+    .map(r=>{ const m=num(r.ttc), entree=/entr/i.test(norm(r.mtype)); return {code:r.code,date:r.date,cc:r.cc,client:r.client,lib:String(r.lib??"").trim(),cin:entree?m:0,cout:entree?0:m,valid:r.etat,caisse:true}; });
+  if(useJournal){
+    for(const r of [...(data.deb||[]),...caisseRows]){
+      const ref=String(r.lib??""), d=toDate(r.date), cc=String(r.cc??"").trim(); if(!d||!cc) continue;
+      const base={d,cc,ref,piece:String(r.code),old:oldYear(ref),ly:lastYear(ref),tag:tagOf(ref),nv:/non|attente/i.test(norm(r.valid)),caisse:!!r.caisse};
+      const nolib=!!r.caisse && !ref; // mouvement de caisse sans libellé : retenu seulement s'il fait le montant d'un droit
+      const cin=num(r.cin), cout=num(r.cout);
+      if(cin>0 && (pvRelated(ref,true) || (nolib && nearMult(cin)))){ const u=unitsOf(cin,ref);
+        if(u===0) ins.push({...base,i:sid++,m:cin,full:false});
+        const ut=(u>=2 && /(?:\b|PV)AGO\b/i.test(ref) && /(?:\b|PV)AGE\b/i.test(ref))?["AGO","AGE"]:[];
+        for(let k=0;k<u;k++) ins.push({...base,tag:ut[k]||base.tag,i:sid++,m:u>1?cin/u:cin,full:true,multi:u>1||cin>P.droit+P.tol}); }
+      // « PV AGO + MONNAIE RENDU », « PV AGE PAYÉ AVEC MONNAIE DE L'AGO » : on retire la mention de monnaie, le reste du libellé compte
+      const refOut=ref.split(/\n|\r/).map(l=>l.replace(/[+&,]?\s*(?:ET\s+)?(?:LA\s+)?MONNAIE\b[^+\n]*/gi," ")).join(" ").trim();
+      const generique=/^\s*DEBOURS\s+(?:PAYE\s+)?PAR\s+CHEQUE\s*$/i.test(ref) && nearMult(cout)===1; // sortie au montant exact d'un droit, libellé générique
+      if(cout>0 && ((refOut && pvRelated(refOut,false)) || (nolib && nearMult(cout)) || generique)){ const u=Math.max(1,Math.floor((cout+P.tol)/P.droit));
+        for(let k=0;k<u;k++) outs.push({...base,tag:refOut?tagOf(refOut):base.tag,generique,i:sid++,m:u>1?cout/u:cout}); }
+    }
+  } else {
+    for(const g of reg){ if(!/^DEB/i.test(g.piece)||!g.d) continue;
+      const full=g.m>=lo&&g.m<=P.droit; if(!full && !(g.m>=70000&&g.m<lo)) continue;
+      ins.push({d:g.d,cc:g.cc,ref:g.ref,piece:g.piece,old:oldYear(g.ref),tag:tagOf(g.ref),i:sid++,m:g.m,full}); }
+  }
+  // nombre de droits dans une entrée : nombre écrit dans le libellé (« 5 PV », « 2 D.E », « AGO + AGE »), sinon 160 000 F = 2 ; un montant plus gros compte pour 1 droit, marqué groupé
+  function unitsOf(m,ref){
+    const byAmount=Math.floor((m+P.tol)/P.droit); const nm=nearMult(m);
+    if(nm>1 && !/CONTRAT|BAIL|HEBERG|\+/i.test(ref)) return nm; // ex. 316 800 F = 4 × 79 200 F (frais Wave déduits)
+    if(byAmount<=1) return nm||byAmount;
+    let n=0, mm; const re=/(\d+)\s*(?:PV|D\.\s?E|DROITS?)\b/gi; while((mm=re.exec(ref))) n+=+mm[1];
+    if(!n && /\bAGO\b/i.test(ref) && /\bAGE\b/i.test(ref)) n=2;
+    if(!n && byAmount===2 && !/CONTRAT|BAIL|HEBERG/i.test(ref)) n=2;
+    return Math.max(1,Math.min(n||1,byAmount));
+  }
+  const byCc=list=>{ const m=new Map(); for(const g of list){ if(!m.has(g.cc)) m.set(g.cc,[]); m.get(g.cc).push(g); } return m; };
+  const insBy=byCc(ins), outsBy=byCc(outs);
+  const used=new Set();
+  const campStart=d=>per[d.type][0];
+  const pool=[...camp.map(x=>(x.cur=true,x)),...prev.map(x=>(x.cur=false,x))];
+  for(const x of pool){ x.dst=null; x.dmt=0; x.ddate=""; x.dpiece=""; x.obs=[]; x.tdate=""; x.tmt=0; x.tpiece=""; }
+  const fits=(x,g)=>!g.tag||g.tag===x.type;
+  // 1) entrées de débours : chaque droit va au PV dont la date est la plus proche (PV de l'année passée compris)
+  const pairs=[];
+  for(const x of pool){
+    const win=new Date(x.d.getTime()-P.win*day), end=x.cur?per[x.type][1]:new Date(P.year,11,31);
+    for(const g of (insBy.get(x.cc)||[])){
+      if(!g.full||g.d<win||g.d>end||!fits(x,g)) continue;
+      if(x.cur && g.old) continue;
+      pairs.push({x,g,dist:Math.abs(g.d-x.d)-(g.tag?1e13:0)-(!x.cur&&g.old?2e13:0)-(!x.cur&&g.ly?5e12:0)});
+    }
+  }
+  pairs.sort((a,b)=>a.dist-b.dist);
+  for(const {x,g} of pairs){
+    if(x.dst||used.has(g.i)) continue;
+    used.add(g.i); x.dst="Payé"; x.dmt=g.m; x.ddate=fmt(g.d); x.dpiece=g.piece+(g.multi?" (règlement groupé)":"");
+    if(g.nv) x.obs.push("Débours "+g.piece+" non validé dans Guindy.");
+    if(g.caisse) x.obs.push("Droit reçu en caisse ("+g.piece+", "+fmt(g.d)+"), pas encore saisi en débours.");
+  }
+  // 2) mention « D.E » sur le chèque des honoraires, sans débours saisi
+  for(const x of pool){
+    if(x.dst) continue;
+    const e=x.regs.find(g=>RE_DE.test(g.ref) && !(x.cur && oldYear(g.ref)));
+    if(e){ x.dst="Payé"; x.dmt=P.droit; x.dpiece="Réf. règlement : "+e.ref.slice(0,70);
+      x.obs.push(useJournal?"Droit mentionné sur le règlement des honoraires mais absent du journal des débours.":"Droit mentionné dans le règlement des honoraires ; débours pas encore visible."); }
+  }
+  for(const x of prev) if(!x.dst) x.dst="Non payé";
+  // 3) sorties : droit transmis pour l'enregistrement
+  const usedOut=new Set(), opairs=[];
+  for(const x of pool){
+    const win=new Date(x.d.getTime()-P.win*day), end=x.cur?per[x.type][1]:new Date(P.year,11,31);
+    for(const g of (outsBy.get(x.cc)||[])){
+      if(g.d<win||g.d>end||!fits(x,g)) continue;
+      if(x.cur && g.old) continue;
+      opairs.push({x,g,dist:Math.abs(g.d-x.d)-(g.tag?1e13:0)-(!x.cur&&g.old?2e13:0)});
+    }
+  }
+  opairs.sort((a,b)=>a.dist-b.dist);
+  for(const {x,g} of opairs){ if(x.tdate||usedOut.has(g.i)) continue; if(g.generique && x.dst!=="Payé") continue; usedOut.add(g.i); x.tdate=fmt(g.d); x.tmt=g.m; x.tpiece=g.piece;
+    if(g.generique) x.obs.push("Droit versé le "+fmt(g.d)+" ("+g.piece+", libellé « "+g.ref.trim()+" »).");
+    if(g.caisse) x.obs.push("Droit versé depuis la caisse ("+g.piece+", "+fmt(g.d)+"), pas encore saisi en débours."); }
+  // 4) à vérifier / non payé (campagne en cours)
+  for(const x of camp){
+    const list=(insBy.get(x.cc)||[]).filter(g=>!used.has(g.i));
+    const olds=list.filter(g=>g.full&&g.old&&g.d>=campStart(x));
+    if(olds.length) x.obs.push("Droit d'une campagne passée encaissé cette année, non compté : "+olds.map(g=>F(g.m)+" F le "+fmt(g.d)+" ("+g.old+")").join(", ")+".");
+    const lent=prev.filter(o=>o.cc===x.cc&&o.dst==="Payé"&&o.ddate&&o.ddate.slice(-4)===String(P.year));
+    if(lent.length) x.obs.push("Débours du "+lent.map(o=>o.ddate).join(", ")+" rattaché au PV de la campagne précédente ("+lent.map(o=>o.code).join(", ")+").");
+    if(x.dst) continue;
+    const win=new Date(x.d.getTime()-P.win*day);
+    const early=list.filter(g=>g.full&&!g.old&&fits(x,g)&&g.d>=campStart(x)&&g.d<win);
+    const part=list.filter(g=>!g.full&&!g.old&&fits(x,g)&&g.d>=win&&g.d<=per[x.type][1]&&g.m>=20000);
+    const autres=camp.filter(o=>o!==x&&o.cc===x.cc&&o.type===x.type&&o.dst!=="Payé");
+    const sur=early.filter(g=>g.full&&(g.tag===x.type||(/DROITS?\s+D.?\s?ENREG/i.test(g.ref)&&!g.tag)));
+    if(sur.length===1 && early.length===1 && !autres.length){ const g=sur[0]; used.add(g.i);
+      x.dst="Payé"; x.dmt=g.m; x.ddate=fmt(g.d); x.dpiece=g.piece+(g.multi?" (règlement groupé)":"");
+      x.obs.push("Droit payé le "+fmt(g.d)+", avant l'émission du PV ("+g.piece+").");
+      if(g.caisse) x.obs.push("Droit reçu en caisse ("+g.piece+", "+fmt(g.d)+"), pas encore saisi en débours.");
+      continue; }
+    const amb=[...early,...part];
+    if(amb.length){ x.dst="À vérifier"; x.dmt=amb[0].m; x.ddate=fmt(amb[0].d); x.dpiece=[...new Set(amb.map(g=>g.piece))].join(", ");
+      x.obs.push(early.length?"Droit encaissé avant l'émission du PV : peut correspondre à un autre PV.":"Montant partiel encaissé ("+F(amb[0].m)+" F)."); }
+    else x.dst="Non payé";
+    if(x.tdate && x.dst!=="Payé") x.obs.push("KAP a versé le droit aux impôts le "+x.tdate+" sans paiement complet du client : avance à réclamer.");
+  }
+  // corrections confirmées dans KapFay (ex. paiement rattaché au bon PV après vérification avec le Juridique)
+  const CORR=P.corr||{};
+  for(const x of [...camp,...prevCamp]){ const c=CORR[x.code]; if(!c || (c.type && c.type!==x.type)) continue;
+    x.hst=c.hon?"Payé":(x.hst==="Payé"?"Non payé":x.hst); x.dst=c.droit?"Payé":"Non payé"; x.tdate=c.verse||"";
+    if(!c.droit){ x.ddate=""; x.dpiece=""; x.dmt=0; }
+    x.obs.unshift("Correction confirmée"+(c.note?" : "+c.note:"")+"."); }
+  for(const x of [...camp,...prevCamp,...hors]){
+    const h=x.hst==="Payé", d=x.dst==="Payé";
+    x.glob = h&&d?"Tout payé": h?(x.dst==="Non payé"?"Honoraires payés – droit non payé":"Honoraires payés – droit à vérifier")
+      : d?"Droit payé – honoraires non payés" : (x.dst==="Non payé"?"Rien payé":"Honoraires non payés – droit à vérifier");
+    x.jcat = x.tdate ? (!d?"Droit avancé par KAP : à réclamer au client":h?"Enregistrement lancé : droit versé aux impôts":"Enregistrement lancé – honoraires KAP à réclamer")
+      : h&&d?"Dossier complet : PV à enregistrer" : h?(x.dst==="Non payé"?"Honoraires reçus : attendre le droit d'enregistrement":"Honoraires reçus : droit à confirmer avec la compta")
+      : d?"Droit reçu : honoraires KAP en attente" : (x.dst==="Non payé"?"Rien reçu : en attente de paiement":"Honoraires en attente : droit à confirmer avec la compta");
+    x.hdate=[...new Set(x.regs.map(g=>fmt(g.d)))].join(", "); x.rec=[...new Set(x.regs.map(g=>g.by).filter(Boolean))].join(", ");
+  }
+  const cnt={}; camp.forEach(x=>{const k=x.type+"|"+x.cc; cnt[k]=(cnt[k]||0)+1;});
+  camp.forEach(x=>{ if(cnt[x.type+"|"+x.cc]>1) x.obs.push(`${cnt[x.type+"|"+x.cc]} documents ${x.type} pour ce client dans la campagne : vérifier un doublon.`); });
+  for(const x of hors){ x.hdate=[...new Set(x.regs.map(g=>fmt(g.d)))].join(", "); x.href=[...new Set(x.regs.map(g=>g.ref))].join(" / ").slice(0,140); }
+  const ORDER=["Rien payé","Honoraires non payés – droit à vérifier","Droit payé – honoraires non payés","Honoraires payés – droit non payé","Honoraires payés – droit à vérifier","Tout payé"];
+  camp.sort((a,b)=>a.type.localeCompare(b.type)||ORDER.indexOf(a.glob)-ORDER.indexOf(b.glob)||String(a.client).localeCompare(String(b.client)));
+  hors.sort((a,b)=>a.type.localeCompare(b.type)||a.d-b.d);
+  const JORDER=["Enregistrement lancé : droit versé aux impôts","Dossier complet : PV à enregistrer","Enregistrement lancé – honoraires KAP à réclamer","Droit avancé par KAP : à réclamer au client","Honoraires reçus : attendre le droit d'enregistrement","Honoraires reçus : droit à confirmer avec la compta","Droit reçu : honoraires KAP en attente","Honoraires en attente : droit à confirmer avec la compta","Rien reçu : en attente de paiement"];
+  prevCamp.sort((a,b)=>a.type.localeCompare(b.type)||JORDER.indexOf(a.jcat)-JORDER.indexOf(b.jcat)||String(a.client).localeCompare(String(b.client)));
+  for(const x of prevCamp){ x.href=[...new Set(x.regs.map(g=>g.ref))].join(" / ").slice(0,140); }
+  return {camp,hors,prevCamp,ORDER,JORDER,useJournal};
+}
+
+/* ================= Interface ================= */
+const state={files:{},result:null};
+const $=id=>document.getElementById(id);
+function drawDrops(){
+  $("drops").innerHTML=SLOTS.map(s=>`<label class="drop" id="d-${s.id}" for="i-${s.id}">
+    <b>${s.title}</b><span class="hint">${s.hint}</span><span class="st" id="st-${s.id}">Clique ou dépose le fichier ici</span>
+    <input id="i-${s.id}" type="file" accept=".xlsx,.xls,.csv"></label>`).join("");
+  for(const s of SLOTS){
+    const el=$("d-"+s.id), inp=$("i-"+s.id);
+    inp.addEventListener("change",()=>inp.files[0]&&load(s,inp.files[0]));
+    el.addEventListener("dragover",e=>{e.preventDefault();el.classList.add("over");});
+    el.addEventListener("dragleave",()=>el.classList.remove("over"));
+    el.addEventListener("drop",e=>{e.preventDefault();el.classList.remove("over");const f=e.dataTransfer.files[0]; if(f) load(s,f);});
+  }
+}
+async function load(s,file){
+  const el=$("d-"+s.id), st=$("st-"+s.id);
+  el.classList.remove("loaded","err");
+  try{
+    const p=parseSheet(await file.arrayBuffer());
+    const miss=s.need.filter(k=>!p.head.some(h=>h===k||h.includes(k)));
+    if(miss.length) throw new Error("colonne(s) manquante(s) : "+miss.join(", "));
+    if(s.id==="reg" && p.idx.piece===undefined) throw new Error("ce fichier ne ressemble pas à l'export des règlements");
+    let id=s.id;
+    if(id==="fac"||id==="fac2"){ // le bon format va dans la bonne case, quelle que soit la case utilisée
+      id=p.idx.lib!==undefined?"fac":"fac2";
+      if(id==="fac2" && (p.idx.etat===undefined||p.idx.ttc===undefined)) throw new Error("colonnes « Montant » et « Etat Paiement » attendues");
+      if(id!==s.id){ el.classList.remove("loaded","err"); st.textContent="Clique ou dépose le fichier ici"; }
+    } else if(s.id!=="reg" && s.id!=="deb" && s.id!=="cai" && p.idx.lib===undefined) throw new Error("colonne « Libellé » manquante");
+    state.files[id]={name:file.name,rows:p.rows};
+    const info=id==="reg"?p.rows.length+" règlements":id==="fac2"?p.rows.length+" factures":id==="deb"?p.rows.length+" lignes de débours":id==="cai"?p.rows.filter(r=>/debours/i.test(norm(r.motif))).length+" mouvements « Débours clients »":p.rows.filter(r=>kindOf(r.lib)).length+" lignes PV sur "+p.rows.length;
+    $("st-"+id).textContent=file.name+" · "+info+(id!==s.id?" (format reconnu, rangé ici)":""); $("d-"+id).classList.remove("err"); $("d-"+id).classList.add("loaded");
+  }catch(e){ delete state.files[s.id]; st.textContent="Erreur : "+e.message; el.classList.add("err"); }
+  $("b-run").disabled=!(state.files.reg && (state.files.fac||state.files.nh||state.files.dev));
+  if(state.files.fac2 && !state.files.fac && !state.files.nh) setMsg("Le format normal n'a pas de libellé : ajoute aussi l'export des NH (ou le format détaillé) pour repérer les PV.");
+  setMsg($("b-run").disabled?"Ajoute au moins les règlements et un export de documents.":"Prêt. Vérifie les paramètres puis lance le calcul.");
+}
+function setMsg(t,c=""){ const m=$("msg"); m.textContent=t; m.className="msg "+c; }
+const dIn=id=>{const v=$(id).value; if(!v) return null; const [y,m,d]=v.split("-").map(Number); return new Date(y,m-1,d);};
+const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+function defaults(y){ $("s-ago-start").value=iso(new Date(y,5,1)); $("s-ago-end").value=iso(new Date(y,11,31)); $("s-age-start").value=iso(new Date(y,5,1)); $("s-age-end").value=iso(new Date(y,11,31)); }
+function params(){ const year=+$("s-year").value;
+  return {year,agoStart:dIn("s-ago-start"),agoEnd:dIn("s-ago-end"),ageStart:dIn("s-age-start"),ageEnd:dIn("s-age-end"),droit:+$("s-droit").value||80000,tol:+$("s-tol").value||0,win:+$("s-win").value||0,corr:(window.KAPFAY_PV&&window.KAPFAY_PV.corrections)||{}}; }
+function saveParams(){ try{ localStorage.setItem("pvrap",JSON.stringify({droit:$("s-droit").value,tol:$("s-tol").value,win:$("s-win").value})); }catch(e){} }
+
+$("b-run").addEventListener("click",()=>{
+  try{
+    const P=params(); if(!P.agoStart||!P.ageStart||!P.agoEnd||!P.ageEnd) throw new Error("renseigne les dates de campagne");
+    const data={}; for(const k in state.files) data[k]=state.files[k].rows;
+    state.result=compute(data,P); state.P=P; state.preNames=null; saveParams();
+    render(); $("b-xlsx").disabled=$("b-juri").disabled=!state.result.camp.length;
+    setMsg(state.result.camp.length+" PV dans la campagne "+P.year+".", "good");
+  }catch(e){ setMsg("Calcul impossible : "+e.message,"bad"); }
+});
+const pill=s=>`<span class="pill ${s==="Payé"||s==="Tout payé"?"p-ok":/^Non payé|Rien payé/.test(s)?"p-ko":"p-warn"}">${s}</span>`;
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const GCOL={"Tout payé":"var(--ok)","Rien payé":"var(--ko)","Honoraires payés – droit non payé":"#e07b39","Droit payé – honoraires non payés":"#c99a2e","Honoraires payés – droit à vérifier":"#d9c06a","Honoraires non payés – droit à vérifier":"#b08bd1"};
+function render(){
+  const {camp,ORDER}=state.result; $("res").hidden=false;
+  $("sum").innerHTML=["AGO","AGE"].map(t=>{
+    const L=camp.filter(x=>x.type===t), tt=L.reduce((a,x)=>a+x.ttc,0), pp=L.reduce((a,x)=>a+x.hpay,0);
+    const hp=L.filter(x=>x.hst==="Payé").length, dp=L.filter(x=>x.dst==="Payé").length, dn=L.filter(x=>x.dst==="Non payé").length, dv=L.filter(x=>x.dst==="À vérifier").length;
+    const segs=ORDER.map(g=>[g,L.filter(x=>x.glob===g).length]).filter(a=>a[1]);
+    return `<div class="card"><div class="row" style="justify-content:space-between"><h2>PV ${t}</h2><span class="msg">${L.length} document(s)</span></div>
+      <div class="kpis"><div class="kpi"><span class="v">${hp}/${L.length}</span><span class="l">Honoraires payés</span></div>
+      <div class="kpi"><span class="v">${tt?Math.round(pp/tt*100):0} %</span><span class="l">Recouvré · reste ${F(tt-pp)} F</span></div>
+      <div class="kpi"><span class="v">${dp}/${L.length}</span><span class="l">Droits payés${dv?" · "+dv+" à vérif.":""}</span></div></div>
+      <div class="bar" role="img" aria-label="Répartition par situation">${segs.map(([g,n])=>`<span style="width:${n/L.length*100}%;background:${GCOL[g]}" title="${g} : ${n}"></span>`).join("")}</div>
+      <div class="legend">${segs.map(([g,n])=>`<span><i style="background:${GCOL[g]}"></i>${g} : ${n}</span>`).join("")}</div></div>`;}).join("");
+  const sel=$("f-sit"); sel.innerHTML='<option value="">Toutes</option>'+ORDER.map(g=>`<option>${g}</option>`).join("");
+  drawTable();
+}
+function drawTable(){
+  if(!state.result) return;
+  const t=$("f-type").value, s=$("f-sit").value, q=norm($("f-q").value);
+  const src=$("f-camp").value==="prev"?(state.result.prevCamp||[]):state.result.camp;
+  const L=src.filter(x=>(!t||x.type===t)&&(!s||x.glob===s)&&(!q||norm(x.client+" "+x.cc).includes(q)));
+  $("count").textContent=L.length+" ligne(s)";
+  $("tbl").tBodies[0].innerHTML=L.map(x=>`<tr><td><span class="tag">${x.type}</span></td><td><b>${esc(x.client)}</b><br><span class="msg">${esc(x.cc)} · ${esc(x.ent)}</span></td>
+    <td>${esc(x.code)}<br><span class="msg">${esc(x.src)}</span></td><td>${fmt(x.d)}</td><td>${pill(x.hst)}</td><td class="n">${F(x.ttc-x.hpay)}</td>
+    <td>${pill(x.dst)}</td><td class="n">${x.dmt?F(x.dmt):"-"}<br><span class="msg">${esc(x.ddate)}</span></td><td>${x.tdate?esc(x.tdate):"-"}</td><td>${pill(x.glob)}</td><td class="obs">${esc(x.obs.join(" "))}</td></tr>`).join("");
+}
+["f-camp","f-type","f-sit"].forEach(i=>$(i).addEventListener("change",drawTable)); $("f-q").addEventListener("input",drawTable);
+$("s-year").addEventListener("change",()=>defaults(+$("s-year").value));
+
+/* ================= Export Excel ================= */
+async function buildWorkbook(){
+  const {camp,hors,ORDER}=state.result, prevCamp=state.result.prevCamp||[], P=state.P;
+  const wb=new ExcelJS.Workbook(); wb.creator="KAP – Rapport PV"; wb.calcProperties.fullCalcOnLoad=true;
+  const NAVY="FF1F3864", font={name:"Calibri",size:10};
+  const FILL={"Payé":"FFC6EFCE","Non payé":"FFFFC7CE","À vérifier":"FFFFEB9C","Partiel":"FFFFEB9C"};
+  const GF={"Tout payé":"FFC6EFCE","Rien payé":"FFFFC7CE","Honoraires payés – droit non payé":"FFF8CBAD","Droit payé – honoraires non payés":"FFF8CBAD"};
+  const head=(ws,r)=>{ ws.getRow(r).eachCell(c=>{c.font={name:"Calibri",size:10,bold:true,color:{argb:"FFFFFFFF"}};c.fill={type:"pattern",pattern:"solid",fgColor:{argb:NAVY}};c.alignment={horizontal:"center",vertical:"middle",wrapText:true};}); ws.getRow(r).height=30; };
+  const fill=(c,argb)=>{ if(argb) c.fill={type:"pattern",pattern:"solid",fgColor:{argb}}; };
+  const NF='#,##0;-#,##0;"-"';
+  const DCOLS=[["Code client",11],["Client",34],["Entité",15],["Document",19],["Source",17],["Libellé",36],["Date doc.",11],["Collaborateur",20],["Statut honoraires",13],["Honoraires TTC",12],["Honoraires payés",12],["Reste honoraires",12],["Date(s) paiement hono.",14],["Encaissé par",16],["Statut droit",13],["Droit payé (F)",12],["Date droit",12],["Pièce / réf. droit",28],["Situation globale",30],["Droit versé aux impôts le",12],["Montant versé",12],["Observations",60]];
+  const S=wb.addWorksheet("Synthèse");
+  const ranges={};
+  for(const t of ["AGO","AGE"]){
+    const L=camp.filter(x=>x.type===t);
+    const ws=wb.addWorksheet("Détail "+t,{views:[{state:"frozen",xSplit:2,ySplit:4}]});
+    ws.getCell("A1").value=`PV ${t} – Campagne ${P.year} : honoraires KAP et droits d'enregistrement`; ws.getCell("A1").font={name:"Calibri",size:13,bold:true,color:{argb:NAVY}};
+    ws.getCell("A2").value=`Périmètre : documents datés du ${fmt(t==="AGO"?P.agoStart:P.ageStart)} au ${fmt(t==="AGO"?P.agoEnd:P.ageEnd)}. Droit d'enregistrement = débours de ${F(P.droit)} F (tolérance ${F(P.tol)} F).`; ws.getCell("A2").font={name:"Calibri",size:9,italic:true};
+    DCOLS.forEach(([h,w],i)=>{ws.getRow(4).getCell(i+1).value=h; ws.getColumn(i+1).width=w;}); head(ws,4);
+    L.forEach((x,j)=>{
+      const R=5+j, row=ws.getRow(R);
+      row.values=[x.cc,x.client,x.ent,x.code,x.src,x.lib,x.d,x.collab,x.hst,x.ttc,x.hpay,{formula:`J${R}-K${R}`,result:x.ttc-x.hpay},x.hdate,x.rec,x.dst,x.dmt,x.ddate,x.dpiece,x.glob,x.tdate,x.tmt||null,x.obs.join(" ")];
+      row.eachCell({includeEmpty:true},c=>{c.font=font; c.alignment={vertical:"top",wrapText:true};});
+      row.getCell(7).numFmt="dd/mm/yyyy"; [10,11,12,16,21].forEach(i=>row.getCell(i).numFmt=NF);
+      fill(row.getCell(9),FILL[x.hst]); fill(row.getCell(15),FILL[x.dst]); fill(row.getCell(19),GF[x.glob]||"FFFFEB9C"); row.getCell(19).font={...font,bold:true};
+    });
+    const last=4+Math.max(L.length,1), T=last+1;
+    ws.autoFilter={from:{row:4,column:1},to:{row:last,column:DCOLS.length}};
+    ws.getCell(`A${T}`).value="TOTAL"; ws.getCell(`A${T}`).font={name:"Calibri",bold:true};
+    for(const [col,v] of [["J",L.reduce((a,x)=>a+x.ttc,0)],["K",L.reduce((a,x)=>a+x.hpay,0)],["L",L.reduce((a,x)=>a+x.ttc-x.hpay,0)],["P",L.reduce((a,x)=>a+x.dmt,0)]]){
+      const c=ws.getCell(`${col}${T}`); c.value={formula:`SUBTOTAL(9,${col}5:${col}${last})`,result:v}; c.numFmt="#,##0"; c.font={name:"Calibri",bold:true}; }
+    ranges[t]=c=>`'Détail ${t}'!$${c}$5:$${c}$${last}`;
+  }
+  // Synthèse
+  S.getCell("A1").value=`Rapport PV AGO / AGE – Campagne ${P.year}`; S.getCell("A1").font={name:"Calibri",size:14,bold:true,color:{argb:NAVY}};
+  S.getCell("A2").value=`Situation générée le ${fmt(new Date())} à partir des exports Guindy : ${(state.preNames||Object.values(state.files).map(f=>f.name)).join(", ")}`; S.getCell("A2").font={name:"Calibri",size:9,italic:true};
+  S.getColumn(1).width=58; S.getColumn(2).width=15; S.getColumn(3).width=15;
+  let r=4; const put=(label,fa,fe,va,ve,fmtx="#,##0",bold=false)=>{ const row=S.getRow(r++); row.getCell(1).value=label; row.getCell(2).value={formula:fa,result:va}; row.getCell(3).value={formula:fe,result:ve};
+    row.eachCell(c=>c.font={name:"Calibri",size:10,bold}); row.getCell(2).numFmt=fmtx; row.getCell(3).numFmt=fmtx; return row.number; };
+  const sec=t=>{ const row=S.getRow(r++); row.values=[t,"AGO","AGE"]; head(S,row.number); };
+  const A=camp.filter(x=>x.type==="AGO"), E=camp.filter(x=>x.type==="AGE");
+  const both=(fn,f)=>[fn(ranges.AGO),fn(ranges.AGE),f(A),f(E)];
+  const cntIf=(col,v)=>rg=>`COUNTIF(${rg(col)},"${v}")`;
+  sec("Honoraires KAP");
+  const rDocs=put("Documents dans la campagne",...both(rg=>`COUNTA(${rg("D")})`,L=>L.length));
+  put("  dont factures / NH émises",...both(rg=>`COUNTA(${rg("D")})-COUNTIF(${rg("E")},"Devis*")`,L=>L.filter(x=>x.src!=="Devis (non facturé)").length));
+  put("  dont devis non encore facturés",...both(rg=>`COUNTIF(${rg("E")},"Devis*")`,L=>L.filter(x=>x.src==="Devis (non facturé)").length));
+  put("Honoraires payés (nb)",...both(cntIf("I","Payé"),L=>L.filter(x=>x.hst==="Payé").length));
+  put("Honoraires non payés ou partiels (nb)",...both(rg=>`COUNTIF(${rg("I")},"Non payé")+COUNTIF(${rg("I")},"Partiel")`,L=>L.filter(x=>x.hst!=="Payé").length));
+  const rT=put("Montant honoraires TTC",...both(rg=>`SUM(${rg("J")})`,L=>L.reduce((a,x)=>a+x.ttc,0)));
+  const rP=put("Montant encaissé",...both(rg=>`SUM(${rg("K")})`,L=>L.reduce((a,x)=>a+x.hpay,0)));
+  { const row=S.getRow(r++); row.getCell(1).value="Reste à encaisser"; const va=A.reduce((a,x)=>a+x.ttc-x.hpay,0), ve=E.reduce((a,x)=>a+x.ttc-x.hpay,0);
+    row.getCell(2).value={formula:`B${rT}-B${rP}`,result:va}; row.getCell(3).value={formula:`C${rT}-C${rP}`,result:ve}; row.eachCell(c=>{c.font={name:"Calibri",size:10,bold:true};c.numFmt="#,##0";}); }
+  { const row=S.getRow(r++); row.getCell(1).value="Taux de recouvrement honoraires"; const ra=(L)=>{const t=L.reduce((a,x)=>a+x.ttc,0);return t?L.reduce((a,x)=>a+x.hpay,0)/t:0;};
+    row.getCell(2).value={formula:`IF(B${rT}=0,0,B${rP}/B${rT})`,result:ra(A)}; row.getCell(3).value={formula:`IF(C${rT}=0,0,C${rP}/C${rT})`,result:ra(E)}; row.eachCell(c=>{c.font={name:"Calibri",size:10,bold:true};c.numFmt="0.0%";}); }
+  r++; sec("Droits d'enregistrement");
+  put("Droit payé (nb)",...both(cntIf("O","Payé"),L=>L.filter(x=>x.dst==="Payé").length));
+  const rDN=put("Droit non payé (nb)",...both(cntIf("O","Non payé"),L=>L.filter(x=>x.dst==="Non payé").length));
+  put("Droit à vérifier (nb)",...both(cntIf("O","À vérifier"),L=>L.filter(x=>x.dst==="À vérifier").length));
+  put("Droit versé aux impôts par KAP (nb)",...both(rg=>`COUNTIF(${rg("T")},"?*")`,L=>L.filter(x=>x.tdate).length));
+  put("Montant droits encaissés (F)",...both(rg=>`SUMIF(${rg("O")},"Payé",${rg("P")})`,L=>L.filter(x=>x.dst==="Payé").reduce((a,x)=>a+x.dmt,0)));
+  const rU=r+1;
+  put("Droits restant à encaisser (estimation)",`B${rDN}*$B$${rU}`,`C${rDN}*$B$${rU}`,A.filter(x=>x.dst==="Non payé").length*P.droit,E.filter(x=>x.dst==="Non payé").length*P.droit);
+  { const row=S.getRow(r++); row.getCell(1).value="Droit unitaire retenu (paramètre)"; row.getCell(2).value=P.droit; row.getCell(2).numFmt="#,##0"; row.getCell(1).font={name:"Calibri",size:9,italic:true}; row.getCell(2).font={name:"Calibri",size:10,color:{argb:"FF0000FF"}}; }
+  r++; sec("Situation globale (nb de PV)");
+  const r0=r; for(const g of ORDER) put(g,...both(rg=>`COUNTIF(${rg("S")},"${g}")`,L=>L.filter(x=>x.glob===g).length));
+  put("Total",`SUM(B${r0}:B${r-1})`,`SUM(C${r0}:C${r-1})`,A.length,E.length,"#,##0",true);
+  r++; S.getCell(`A${r++}`).value="Règles de calcul"; S.getCell(`A${r-1}`).font={name:"Calibri",bold:true};
+  for(const n of [`AGO : documents datés du ${fmt(P.agoStart)} au ${fmt(P.agoEnd)}. AGE : du ${fmt(P.ageStart)} au ${fmt(P.ageEnd)}.`,
+    "Devis encore présent dans l'export = honoraires non facturés, donc non encaissés.",
+    (state.result.useJournal?"Droits lus dans le journal des débours : entrée = droit payé par le client, sortie = droit transmis pour l'enregistrement ; lignes MONNAIE / contrats / conventions écartées. ":"")+`Droit payé : débours de ${F(P.droit-P.tol)} à ${F(P.droit)} F encaissé au plus ${P.win} jours avant le PV (ou après), sans mention de l'autre type d'AG, ou mention « D.E / droit » dans le règlement des honoraires. Un débours ne sert qu'à un PV.`,
+    "Droits de l'année passée : un débours encaissé cette année mais plus proche d'un PV de la campagne précédente lui reste rattaché ; un règlement citant une année de PV d'il y a deux ans ou plus n'est pas compté ; « AGO 2025 » va d'abord au PV de l'an dernier s'il en reste un sans droit.",
+    "À vérifier : débours encaissé avant l'émission du PV ou montant atypique ; contrôle manuel conseillé."]){
+    S.mergeCells(`A${r}:C${r}`); const c=S.getCell(`A${r}`); c.value="• "+n; c.font={name:"Calibri",size:10}; c.alignment={wrapText:true,vertical:"top"}; S.getRow(r).height=30; r++; }
+  // À relancer
+  const R=wb.addWorksheet("À relancer",{views:[{state:"frozen",xSplit:2,ySplit:3}]});
+  R.getCell("A1").value=`Clients à relancer – PV AGO / AGE campagne ${P.year}`; R.getCell("A1").font={name:"Calibri",size:13,bold:true,color:{argb:NAVY}};
+  const RC=[["Type",7],["Client",34],["Code client",11],["Entité",15],["Document",19],["Statut honoraires",13],["Reste honoraires",13],["Statut droit",13],["Droit à encaisser",13],["Situation",32],["Observations",55]];
+  RC.forEach(([h,w],i)=>{R.getRow(3).getCell(i+1).value=h;R.getColumn(i+1).width=w;}); head(R,3);
+  const rel=camp.filter(x=>x.glob!=="Tout payé");
+  rel.forEach((x,j)=>{ const row=R.getRow(4+j); row.values=[x.type,x.client,x.cc,x.ent,x.code,x.hst,x.ttc-x.hpay,x.dst,x.dst==="Non payé"?P.droit:0,x.glob,x.obs.join(" ")];
+    row.eachCell({includeEmpty:true},c=>{c.font=font;c.alignment={vertical:"top",wrapText:true};}); [7,9].forEach(i=>row.getCell(i).numFmt=NF); fill(row.getCell(6),FILL[x.hst]); fill(row.getCell(8),FILL[x.dst]); });
+  const RL=3+Math.max(rel.length,1); R.autoFilter={from:{row:3,column:1},to:{row:RL,column:RC.length}};
+  R.getCell(`A${RL+1}`).value="TOTAL"; R.getCell(`A${RL+1}`).font={name:"Calibri",bold:true};
+  [["G",rel.reduce((a,x)=>a+x.ttc-x.hpay,0)],["I",rel.filter(x=>x.dst==="Non payé").length*P.droit]].forEach(([c,v])=>{const k=R.getCell(`${c}${RL+1}`); k.value={formula:`SUM(${c}4:${c}${RL})`,result:v}; k.numFmt="#,##0"; k.font={name:"Calibri",bold:true};});
+  // Exercice précédent
+  const X=wb.addWorksheet("Exercice précédent",{views:[{state:"frozen",xSplit:2,ySplit:3}]});
+  X.getCell("A1").value=`PV de l'exercice précédent : devis / NH en -${String(P.year-1).slice(2)} (même facturés en ${P.year}) et documents datés de ${P.year-1}`; X.getCell("A1").font={name:"Calibri",size:12,bold:true,color:{argb:NAVY}};
+  const XC=[["Type",7],["Client",34],["Code client",11],["Document",19],["Origine",36],["Date",11],["Statut honoraires",13],["TTC",11],["Payé",11],["Statut droit",13],["Date droit",12],["Versé aux impôts le",13],["Où en est le dossier",44]];
+  XC.forEach(([h,w],i)=>{X.getRow(3).getCell(i+1).value=h;X.getColumn(i+1).width=w;}); head(X,3);
+  prevCamp.forEach((x,j)=>{ const row=X.getRow(4+j); row.values=[x.type,x.client,x.cc,x.code,x.why||"",x.d,x.hst,x.ttc,x.hpay,x.dst,x.ddate,x.tdate||"",x.jcat];
+    row.eachCell({includeEmpty:true},c=>{c.font=font;c.alignment={vertical:"top",wrapText:true};}); row.getCell(6).numFmt="dd/mm/yyyy"; [8,9].forEach(i=>row.getCell(i).numFmt=NF); fill(row.getCell(7),FILL[x.hst]); fill(row.getCell(10),FILL[x.dst]); });
+  if(prevCamp.length) X.autoFilter={from:{row:3,column:1},to:{row:3+prevCamp.length,column:XC.length}};
+  // Hors période
+  const H=wb.addWorksheet("Hors période",{views:[{state:"frozen",xSplit:2,ySplit:3}]});
+  H.getCell("A1").value=`PV de ${P.year} datés avant le début de campagne (AGO depuis le ${fmt(P.agoStart)}, AGE depuis le ${fmt(P.ageStart)}) – pour information`; H.getCell("A1").font={name:"Calibri",size:12,bold:true,color:{argb:NAVY}};
+  const HC=[["Type",7],["Client",34],["Code client",11],["Document",19],["Source",15],["Date",11],["Statut honoraires",13],["TTC",11],["Payé",11],["Date(s) paiement",14],["Réf. règlement",60],["Droit rattaché",13],["Date droit",12],["Raison",38]];
+  HC.forEach(([h,w],i)=>{H.getRow(3).getCell(i+1).value=h;H.getColumn(i+1).width=w;}); head(H,3);
+  hors.forEach((x,j)=>{ const row=H.getRow(4+j); row.values=[x.type,x.client,x.cc,x.code,x.src,x.d,x.hst,x.ttc,x.hpay,x.hdate,x.href,x.dst,x.ddate,x.why||""];
+    row.eachCell({includeEmpty:true},c=>{c.font=font;c.alignment={vertical:"top",wrapText:true};}); row.getCell(6).numFmt="dd/mm/yyyy"; [8,9].forEach(i=>row.getCell(i).numFmt=NF); fill(row.getCell(7),FILL[x.hst]); });
+  return wb;
+}
+async function buildJuri(t){
+  const {camp,prevCamp,JORDER}=state.result, P=state.P;
+  const byStatus=(a,b)=>JORDER.indexOf(a.jcat)-JORDER.indexOf(b.jcat)||String(a.client).localeCompare(String(b.client));
+  const NAVY="FF1F3864";
+  const JC={"Enregistrement lancé : droit versé aux impôts":"FFB7E1CD","Dossier complet : PV à enregistrer":"FFC6EFCE","Enregistrement lancé – honoraires KAP à réclamer":"FFFCE4D6","Droit avancé par KAP : à réclamer au client":"FFF8CBAD",
+    "Honoraires reçus : attendre le droit d'enregistrement":"FFFCE4D6","Honoraires reçus : droit à confirmer avec la compta":"FFFFF2CC","Droit reçu : honoraires KAP en attente":"FFFCE4D6",
+    "Honoraires en attente : droit à confirmer avec la compta":"FFFFF2CC","Rien reçu : en attente de paiement":"FFF4CCCC"};
+  const PF={"Payé":"FFC6EFCE","Non payé":"FFF4CCCC","À vérifier":"FFFFF2CC"};
+  const wb=new ExcelJS.Workbook(); wb.calcProperties.fullCalcOnLoad=true;
+  function sheet(name,title,L,withOrigin){
+    const ws=wb.addWorksheet(name,{pageSetup:{orientation:"landscape",fitToPage:true,fitToWidth:1,fitToHeight:0}});
+    ws.getCell("A1").value=title; ws.getCell("A1").font={name:"Calibri",size:14,bold:true,color:{argb:NAVY}};
+    ws.getCell("A2").value=`Situation au ${fmt(new Date())} (Guindy). « Payé » = reçu par KAP. Droit d'enregistrement : ${F(P.droit)} F par PV. Honoraires et droit « payé par le client » : ce que le client a payé à KAP. « Droit versé aux impôts » : date à laquelle KAP a versé le droit pour enregistrer le PV (même si le client ne l'a pas encore payé).`;
+    ws.getCell("A2").font={name:"Calibri",size:9,italic:true,color:{argb:"FF595959"}};
+    ws.getCell("A4").value="Résumé"; ws.getCell("A4").font={name:"Calibri",size:11,bold:true,color:{argb:NAVY}};
+    const H=[["Client",50],["Code client",12],["N° document",18],...(withOrigin?[["Origine (exercice précédent)",34]]:[]),["Date",11],["Honoraires KAP payés par le client",17],["Droit d'enreg. payé par le client",17],["Droit versé aux impôts le (par KAP)",17],["Où en est le dossier",50]];
+    const n=H.length, SC=String.fromCharCode(64+n);
+    const first=5+JORDER.length+2, last=first+Math.max(L.length,1);
+    JORDER.forEach((j,i)=>{ const r=5+i; const c=ws.getCell(`A${r}`); c.value=j; c.font={name:"Calibri",size:10}; c.fill={type:"pattern",pattern:"solid",fgColor:{argb:JC[j]}};
+      const k=ws.getCell(`B${r}`); k.value={formula:`COUNTIF($${SC}$${first+1}:$${SC}$${last},A${r})`,result:L.filter(x=>x.jcat===j).length}; k.font={name:"Calibri",size:10,bold:true}; });
+    const rt=5+JORDER.length; ws.getCell(`A${rt}`).value="Total"; ws.getCell(`A${rt}`).font={name:"Calibri",bold:true};
+    ws.getCell(`B${rt}`).value={formula:`SUM(B5:B${rt-1})`,result:L.length}; ws.getCell(`B${rt}`).font={name:"Calibri",bold:true};
+    H.forEach(([h,w],i)=>{ const c=ws.getRow(first).getCell(i+1); c.value=h; ws.getColumn(i+1).width=w;
+      c.font={name:"Calibri",size:10,bold:true,color:{argb:"FFFFFFFF"}}; c.fill={type:"pattern",pattern:"solid",fgColor:{argb:NAVY}}; c.alignment={horizontal:"center",vertical:"middle",wrapText:true}; });
+    ws.getRow(first).height=30;
+    const o=withOrigin?1:0;
+    L.forEach((x,j)=>{ const row=ws.getRow(first+1+j); const hon=x.hst==="Payé"?"Payé":"Non payé";
+      row.values=[x.client,x.cc,x.code,...(withOrigin?[x.why||""]:[]),x.d,hon,x.dst,x.tdate||"",x.jcat];
+      row.eachCell({includeEmpty:true},c=>{c.font={name:"Calibri",size:10};c.border={bottom:{style:"thin",color:{argb:"FFD9D9D9"}}};c.alignment={vertical:"middle",wrapText:true};});
+      row.getCell(4+o).numFmt="dd/mm/yyyy";
+      [5+o,6+o].forEach(i=>{const c=row.getCell(i); c.fill={type:"pattern",pattern:"solid",fgColor:{argb:PF[c.value]||"FFFFF2CC"}}; c.alignment={horizontal:"center",vertical:"middle"};});
+      row.getCell(7+o).alignment={horizontal:"center",vertical:"middle"};
+      row.getCell(8+o).fill={type:"pattern",pattern:"solid",fgColor:{argb:JC[x.jcat]}}; });
+    ws.views=[{state:"frozen",xSplit:1,ySplit:first}]; ws.autoFilter={from:{row:first,column:1},to:{row:last,column:n}};
+    ws.pageSetup.printTitlesRow=`${first}:${first}`;
+  }
+  sheet(`PV ${t} ${P.year}`,`PV ${t} – campagne ${P.year} : état des paiements pour le Juridique`,camp.filter(x=>x.type===t).sort(byStatus),false);
+  sheet(`Exercice précédent`,`PV ${t} de l'exercice précédent (devis / NH en -${String(P.year-1).slice(2)}) : état des paiements`,(prevCamp||[]).filter(x=>x.type===t).sort(byStatus),true);
+  return wb;
+}
+async function saveFile(name,buf){
+  let dl=null; try{ dl=window.claude&&window.claude.use?await window.claude.use("downloads"):null; }catch(e){ dl=null; }
+  if(dl){ try{ await dl.save({filename:name,data:new Blob([buf])}); return "Fichier enregistré : "+name; }
+    catch(e){ throw new Error(e&&e.code==="declined"?"téléchargement annulé":"téléchargement impossible ici ("+(e&&e.code||"erreur")+"), ouvre la page dans claude.ai ou en local"); } }
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})); a.download=name; document.body.appendChild(a); a.click(); a.remove();
+  return "Fichier généré : "+name;
+}
+$("b-xlsx").addEventListener("click",async()=>{
+  const btn=$("b-xlsx"); btn.disabled=true; setMsg("Préparation du fichier…");
+  try{ const buf=await (await buildWorkbook()).xlsx.writeBuffer(); setMsg(await saveFile(`Rapport_PV_AGO_AGE_${state.P.year}_${iso(new Date())}.xlsx`,buf),"good"); }
+  catch(e){ setMsg("Échec : "+e.message,"bad"); }
+  btn.disabled=false;
+});
+$("b-juri").addEventListener("click",async()=>{
+  const btn=$("b-juri"); btn.disabled=true; const done=[];
+  try{ for(const t of ["AGO","AGE"]){ setMsg("Préparation du rapport Juridique "+t+"…");
+      const buf=await (await buildJuri(t)).xlsx.writeBuffer(); await saveFile(`PV_${t}_${state.P.year}_Juridique_${iso(new Date())}.xlsx`,buf); done.push(t); }
+    setMsg("Rapports Juridique enregistrés : "+done.join(" et "),"good"); }
+  catch(e){ setMsg("Échec"+(done.length?" après "+done.join(", "):"")+" : "+e.message,"bad"); }
+  btn.disabled=false;
+});
+
+/* ================= Démarrage ================= */
+drawDrops();
+const Y=new Date().getFullYear(); $("s-year").value=Y; defaults(Y);
+$("s-droit").value=80000; $("s-tol").value=2000; $("s-win").value=15;
+try{ const p=JSON.parse(localStorage.getItem("pvrap")||"null"); if(p){ if(p.droit) $("s-droit").value=p.droit; if(p.tol) $("s-tol").value=p.tol; if(p.win) $("s-win").value=p.win; } }catch(e){}
+// KapFay : les extracts du dossier « donnees » sont chargés automatiquement
+async function chargerKapFay(){
+  const conf=window.KAPFAY_PV; if(!conf) return;
+  $("kf-row").hidden=false; const out=$("kf-msg");
+  if(!conf.fichiers.length){ out.textContent="Aucun extract utile dans le dossier Données ("+conf.dossier+"). Dépose-les ici ou dans ce dossier."; return; }
+  out.textContent="Lecture des extracts du dossier Données…";
+  const ok=[];
+  for(const f of conf.fichiers){
+    const s=SLOTS.find(x=>x.id===f.case); if(!s) continue;
+    try{ const r=await fetch(f.url,{cache:"no-store"}); if(!r.ok) throw new Error(r.status);
+      await load(s,new File([await r.arrayBuffer()],f.nom)); ok.push(f.nom); }
+    catch(e){ $("st-"+s.id).textContent="Lecture impossible : "+f.nom; $("d-"+s.id).classList.add("err"); }
+  }
+  out.textContent=ok.length+" extract(s) lus depuis le dossier Données. Vérifie les dates de campagne puis clique « Calculer le rapport ».";
+  if(!$("b-run").disabled) $("b-run").click();
+}
+$("b-kf").addEventListener("click",()=>{ for(const k of Object.keys(state.files)) delete state.files[k]; drawDrops(); chargerKapFay(); });
+if(window.KAPFAY_PV) chargerKapFay();
+// données préchargées (version « infos à jour ») : la page s'ouvre directement sur le résultat
+try{
+  const pre=JSON.parse(document.getElementById("preload").textContent||"null");
+  if(pre){
+    const rd=v=>{ if(!v) return null; const [y,m,d]=v.split("-").map(Number); return new Date(y,m-1,d); };
+    pre.prevCamp=pre.prevCamp||[];
+    for(const x of [...pre.camp,...pre.hors,...pre.prevCamp]){ x.d=rd(x.d); x.regs=[]; }
+    const P=pre.P; for(const k of ["agoStart","agoEnd","ageStart","ageEnd"]){ $( {agoStart:"s-ago-start",agoEnd:"s-ago-end",ageStart:"s-age-start",ageEnd:"s-age-end"}[k]).value=P[k]; P[k]=rd(P[k]); }
+    $("s-year").value=P.year; $("s-droit").value=P.droit; $("s-tol").value=P.tol; $("s-win").value=P.win;
+    state.result={camp:pre.camp,hors:pre.hors,prevCamp:pre.prevCamp,ORDER:pre.ORDER,JORDER:pre.JORDER,useJournal:pre.useJournal}; state.P=P; state.preNames=pre.files;
+    render(); $("b-xlsx").disabled=$("b-juri").disabled=false;
+    setMsg(`Données du ${pre.generated} déjà chargées (${pre.camp.length} PV). Télécharge les rapports, ou dépose de nouveaux exports pour recalculer.`,"good");
+  }
+}catch(e){ setMsg("Données préchargées illisibles : dépose les exports pour calculer.","bad"); }
+if(typeof module!=="undefined") module.exports={compute,parseSheet,kindOf};
+</script>
+</body>
+</html>

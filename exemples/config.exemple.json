@@ -1,0 +1,27 @@
+{
+  "responsable_par_defaut": "",
+  "montant_minimum": 10000,
+  "age_minimum_jours": 15,
+  "attente_apres_niveau": {
+    "1": 15,
+    "2": 15,
+    "3": 15,
+    "4": 15
+  },
+  "relance_reprise_jours": 120,
+  "delai_paiement_n3_jours": 8,
+  "delai_n3_pour_n4_jours": 15,
+  "inclure_notes_honoraires": true,
+  "inclure_nh_partiellement_payees": true,
+  "entites_exclues": [
+    "KAP CONSEIL"
+  ],
+  "clients_exclus": [],
+  "clients_sans_contrat": [],
+  "declarations_niveau3": "",
+  "numerotation_auto": true,
+  "generer_pdf": false,
+  "fichier_suivi": "donnees\\Suivi_Letter_Relance.xlsx",
+  "ouvrir_dossier_auto": true,
+  "delai_n4_pour_n5_jours": 15
+}

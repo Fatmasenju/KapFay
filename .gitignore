@@ -1,0 +1,36 @@
+# ===== Données du cabinet : ne JAMAIS publier =====
+donnees/
+recouvrement/
+modeles/
+sorties/
+KapFay/
+sauvegarde_*/
+config.json
+
+# ===== Fichiers produits par l'application =====
+*.xlsx
+*.xls
+*.docx
+*.pdf
+*.pptx
+*.zip
+*.pkl
+*.csv
+*.log
+*.log.console
+.pythonw_chemin
+.dependances_ok
+
+# ===== Python / Windows =====
+__pycache__/
+*.pyc
+.venv/
+venv/
+Thumbs.db
+desktop.ini
+~$*
+
+# ===== Fabrication de l'installateur =====
+build/
+dist/
+packaging/version_info.txt
