@@ -75,7 +75,7 @@ def ouvrir(url):
 
 
 def version_fichiers():
-    return '-'.join(str(int(os.path.getmtime(os.path.join(ICI, f)))) for f in ('relance_app.py', 'moteur.py', 'docx_outils.py', 'kapfay_rapports.py', 'rec_moteur.py', 'rec_maj.py', 'rec_rapport.py', 'rec_flux.py', 'rec_kpi.py', 'rec_relances.py', 'rec_synthese.py', 'rec_styles.py', 'kapfay_presentation.py', 'kapfay_pv.py', 'kapfay_echanges.py', 'kapfay_fiche.py', 'kapfay_dossiers.py', 'dossiers_calcul.py', 'dossiers_documents.py', 'kapfay_cloture.py', 'kapfay_envoi_factures.py', 'kapfay_import.py', 'assets/pv/pv_rapport.html', 'kapfay_indicateurs.py', 'kapfay_credits.py', 'rec_objectif.py', 'kapfay_repartition.py', 'kapfay_encaissements.py', 'kapfay_bilan.py', 'kapfay_tableau.py', 'kapfay_themes.py', 'kapfay_chemins.py', 'kapfay_utilisateurs.py', 'kapfay_kapbot.py')
+    return '-'.join(str(int(os.path.getmtime(os.path.join(ICI, f)))) for f in ('relance_app.py', 'moteur.py', 'docx_outils.py', 'kapfay_rapports.py', 'rec_moteur.py', 'rec_maj.py', 'rec_rapport.py', 'rec_flux.py', 'rec_kpi.py', 'rec_relances.py', 'rec_synthese.py', 'rec_styles.py', 'kapfay_presentation.py', 'kapfay_pv.py', 'kapfay_echanges.py', 'kapfay_fiche.py', 'kapfay_dossiers.py', 'dossiers_calcul.py', 'dossiers_documents.py', 'kapfay_cloture.py', 'kapfay_envoi_factures.py', 'kapfay_import.py', 'assets/pv/pv_rapport.html', 'kapfay_indicateurs.py', 'kapfay_credits.py', 'rec_objectif.py', 'kapfay_repartition.py', 'kapfay_encaissements.py', 'kapfay_bilan.py', 'kapfay_tableau.py', 'kapfay_themes.py', 'kapfay_chemins.py', 'kapfay_utilisateurs.py', 'kapfay_kapbot.py', 'kapfay_dynamique.py')
                     if os.path.exists(os.path.join(ICI, f)))
 
 

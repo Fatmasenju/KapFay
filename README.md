@@ -26,14 +26,18 @@ KapFay tourne en local sur un PC Windows. **Aucune donnée n'est envoyée sur in
 
 À l'ouverture, chacun choisit son nom puis son code (choisi à la première connexion, enregistré chiffré dans `recouvrement/utilisateurs.json`).
 
-| Rôle | Qui | Ce qu'il voit |
-|---|---|---|
-| Super-administratrice | Fatma | Tout, plus la page **Utilisateurs** (ajouter, changer un rôle, réinitialiser un code) |
-| Administratrice (lecture) | Madame Hai Dang | Toutes les pages ; peut mettre à jour les rapports, la présentation et le bilan, mais pas la configuration, les données, la répartition ni les clôtures |
-| Direction | M. Radoine Kreaime, M. Rayan Darwiche | Tableau de bord, rapports, encaissements, présentation, bilan, dossiers sensibles, PV |
-| Recouvreuse | Fary, Maya, Seynabou | Son portefeuille seulement : suggestions, courriers, dossiers sensibles, encaissements, fiches clients |
+Dans **Configuration › Utilisateurs**, la super-administratrice ajoute ou supprime une personne, change son rôle et son portefeuille, réinitialise son code
+et règle ses droits section par section (Voir / Modifier) : Relances, Dossiers sensibles, Moratoires, Encaissements, Pilotage, Fin de mois, Juridique,
+Configuration, et « voir toute l'équipe » ou « son portefeuille seulement ». Le rôle sert de modèle ; on coche ou décoche pour faire une exception.
+
+| Rôle (modèle) | Droits de départ |
+|---|---|
+| Administratrice (lecture) | Voit tout ; modifie les dossiers et met à jour rapports, présentation et bilan |
+| Direction | Dossiers, encaissements, pilotage (et mise à jour), PV ; toute l'équipe |
+| Recouvreuse | Relances et dossiers (voir et modifier), encaissements ; son portefeuille seulement |
 
 **KapBot** (en bas à droite) répond aux questions de chacun à partir des données de KapFay, sans rien envoyer sur Internet.
+Le bouton 🔈 du menu active ou coupe les sons pour la personne connectée.
 Ces accès organisent le travail dans l'application ; les fichiers eux-mêmes restent protégés par les droits Windows / OneDrive.
 
 ## Installer

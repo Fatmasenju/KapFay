@@ -14,6 +14,7 @@ import json
 import logging
 import os
 import random
+import re
 import secrets
 import threading
 
@@ -39,55 +40,106 @@ DEFAUT = [
 ]
 
 # ------------------------------------------------------------------------------------------------ accès
-TOUJOURS = ('/assets', '/static', '/ping', '/version', '/premier_plan', '/quitter', '/connexion', '/deconnexion', '/kapbot', '/apparence')
+# Chaque page ou action de KapFay appartient à une section ; on peut « voir » une section et, pour certaines, y « modifier ».
+TOUJOURS = ('/assets', '/static', '/ping', '/version', '/premier_plan', '/quitter', '/connexion', '/deconnexion', '/kapbot',
+            '/apparence', '/sons')
 
-LECTURE_PILOTAGE = ('/tableau', '/rapports', '/rapports/ouvrir', '/rapports/telecharger', '/encaissements', '/presentation',
-                    '/bilan', '/bilan/ouvrir', '/dossiers', '/client', '/chercher', '/relances/efficacite')
-ACCES = {
-    'direction': dict(get=LECTURE_PILOTAGE + ('/pv',),
-                      post=('/presentation/generer', '/bilan/generer', '/bilan/presentation', '/rapports/generer')),
-    'admin': dict(get=('*',),
-                  post=('/presentation/generer', '/bilan/generer', '/bilan/presentation', '/rapports/generer', '/echanges')),
-    'recouvreuse': dict(get=('/', '/courrier', '/resultat', '/lots', '/telecharger', '/ouvrir', '/export', '/client',
-                             '/chercher', '/dossiers', '/echanges', '/encaissements'),
-                        post=('/generer', '/preparer_tout', '/ajouter_suivi', '/dossiers', '/echanges')),
+SECTIONS = [  # clé, libellé, ce que « voir » permet, ce que « modifier » permet (None = pas d'action)
+    ('relances', 'Relances', 'Suggestions, courriers, lots', 'Générer les courriers, ajouter au suivi'),
+    ('dossiers', 'Dossiers sensibles et fiches clients', 'Consulter les dossiers et les fiches', 'Noter promesses, échanges, statuts ; proposer un moratoire'),
+    ('moratoires', 'Moratoires', None, 'Valider, signer, refuser ; Excel des moratoires'),
+    ('encaissements', 'Encaissements', 'Consulter les encaissements', None),
+    ('pilotage', 'Pilotage', 'Tableau de bord, rapports & KPI, présentation, bilan, efficacité', 'Mettre à jour rapports, présentation et bilan'),
+    ('fin_mois', 'Fin de mois', 'Envoi des factures, clôture', 'Déposer les extracts, préparer et valider la clôture'),
+    ('juridique', 'Juridique', 'PV AGO / AGE', None),
+    ('config', 'Configuration', 'Données, modèles, paramètres', 'Modifier les données, la répartition, les modèles et les paramètres'),
+]
+PORTEFEUILLES = 'tous_portefeuilles'
+
+# (méthode, motif du chemin, droit exigé) — la première règle qui correspond s'applique
+_R = re.compile
+REGLES = [
+    ('*', _R(r'^/utilisateurs'), 'superadmin'),
+    # moratoires (avant les dossiers)
+    ('POST', _R(r'^/dossiers/[^/]+/(plan-excel|plan/[^/]+/(action|echeances))$'), 'moratoires:modifier'),
+    ('POST', _R(r'^/dossiers/(excel|parametres|recap)(/|$)'), 'moratoires:modifier'),
+    # dossiers et fiches clients
+    ('POST', _R(r'^/dossiers/[^/]+/simuler$|^/dossiers/export$'), 'dossiers:voir'),
+    ('POST', _R(r'^/dossiers(/|$)|^/echanges/'), 'dossiers:modifier'),
+    ('GET', _R(r'^/dossiers(/|$)|^/client/|^/chercher$'), 'dossiers:voir'),
+    # relances
+    ('POST', _R(r'^/(generer|preparer_tout|ajouter_suivi)(/|$)'), 'relances:modifier'),
+    ('GET', _R(r'^/$|^/(courrier|lots|resultat|ouvrir|telecharger|export)(/|$)'), 'relances:voir'),
+    # encaissements
+    ('GET', _R(r'^/encaissements(/|$)'), 'encaissements:voir'),
+    # pilotage
+    ('POST', _R(r'^/(rapports|presentation|bilan)(/|$)'), 'pilotage:modifier'),
+    ('GET', _R(r'^/(tableau|rapports|presentation|bilan|relances/efficacite)(/|$)'), 'pilotage:voir'),
+    # fin de mois
+    ('POST', _R(r'^/(cloture|envoi-factures)(/|$)'), 'fin_mois:modifier'),
+    ('GET', _R(r'^/(cloture|envoi-factures)(/|$)'), 'fin_mois:voir'),
+    # juridique
+    ('GET', _R(r'^/pv(/|$)'), 'juridique:voir'),
+    # configuration
+    ('GET', _R(r'^/(donnees|modeles|parametres|echanges/modeles)(/|$)'), 'config:voir'),
+    ('POST', _R(r'^/(parametres|modeles|televerser|importer-telechargements|recharger|repartition|echanges/prechauffer)(/|$)'), 'config:modifier'),
+]
+
+TOUS_DROITS = [f'{k}:voir' for k, _, v, _m in SECTIONS if v] + [f'{k}:modifier' for k, _, _v, mo in SECTIONS if mo] + [PORTEFEUILLES]
+DROITS_ROLE = {
+    'admin': [f'{k}:voir' for k, _, v, _m in SECTIONS if v] + ['dossiers:modifier', 'pilotage:modifier', PORTEFEUILLES],
+    'direction': ['dossiers:voir', 'encaissements:voir', 'pilotage:voir', 'pilotage:modifier', 'juridique:voir', PORTEFEUILLES],
+    'recouvreuse': ['relances:voir', 'relances:modifier', 'dossiers:voir', 'dossiers:modifier', 'encaissements:voir'],
 }
-INTERDIT_ADMIN_GET = ('/utilisateurs',)
-import re as _re
-INTERDIT_RECOUVREUSE = _re.compile(r'^/dossiers/(parametres|excel/|recap|export)|^/dossiers/[^/]+/plan/[^/]+/action')
 
 
 def _correspond(chemin, prefixes):
     for p in prefixes:
-        if p == '*':
-            return True
         if p == '/' and chemin == '/':
             return True
-        if p != '/' and (chemin == p or chemin.startswith(p + '/') or chemin.startswith(p + '?')):
+        if p != '/' and (chemin == p or chemin.startswith(p + '/')):
             return True
     return False
+
+
+def droits(u):
+    """Droits effectifs : ceux réglés pour la personne, sinon ceux de son rôle."""
+    if not u:
+        return set()
+    if u['role'] == 'superadmin':
+        return set(TOUS_DROITS) | {'superadmin'}
+    d = u.get('droits')
+    return set(d if isinstance(d, list) else DROITS_ROLE.get(u['role'], []))
+
+
+def droit_requis(chemin, methode='GET'):
+    for m_, motif, dr in REGLES:
+        if (m_ == '*' or m_ == methode) and motif.search(chemin):
+            return dr
+    return 'superadmin'          # page non classée : réservée à la super-admin
 
 
 def peut(u, chemin, methode='GET'):
     if not u:
         return False
-    if u['role'] == 'superadmin':
-        return True
     chemin = (chemin or '/').split('?')[0]
     if _correspond(chemin, TOUJOURS):
         return True
-    a = ACCES.get(u['role'])
-    if not a:
-        return False
-    if u['role'] == 'admin' and _correspond(chemin, INTERDIT_ADMIN_GET):
-        return False
-    if u['role'] == 'recouvreuse' and INTERDIT_RECOUVREUSE.search(chemin):
-        return False
-    return _correspond(chemin, a['post'] if methode == 'POST' else a['get'])
+    if u['role'] == 'superadmin':
+        return True
+    return droit_requis(chemin, methode) in droits(u)
+
+
+def peut_un(u, chemins):
+    return any(peut(u, c) for c in chemins)
 
 
 def accueil(u):
-    return '/' if u and u['role'] in ('recouvreuse', 'superadmin') else '/tableau'
+    ordre = ('/tableau', '/', '/dossiers') if u and u['role'] in ('admin', 'direction') else ('/', '/tableau', '/dossiers')
+    for c in ordre + ('/encaissements', '/rapports', '/pv', '/donnees'):
+        if peut(u, c):
+            return c
+    return '/connexion'
 
 
 # ------------------------------------------------------------------------------------------------ fichier
@@ -100,7 +152,7 @@ def lire():
                 return d
         except Exception:
             pass
-        d = [dict(x, pin='') for x in DEFAUT]
+        d = [dict(x, pin='', droits=None) for x in DEFAUT]
         _ecrire(d)
         return d
 
@@ -246,30 +298,74 @@ a{color:#1b6f84}
 
 PAGE_UTILISATEURS = r"""{% extends 'base' %}{% block contenu %}
 <h2>Utilisateurs</h2>
-<p class="sous">Qui peut entrer dans KapFay et ce que chacun voit. Les codes sont chiffrés : personne ne peut les lire, même toi ; « Réinitialiser » laisse la personne en choisir un nouveau à sa prochaine connexion.</p>
+<p class="sous">Qui entre dans KapFay et ce que chacun peut voir ou modifier. Les codes sont chiffrés : personne ne peut les lire, même toi.</p>
 {% if msg %}<div class="msg">{{ msg }}</div>{% endif %}
-<table><thead><tr><th>Utilisateur</th><th>Rôle</th><th>Portefeuille</th><th>Code</th><th></th></tr></thead><tbody>
-{% for x in users %}<tr>
-<td><b>{{ x.affiche }}</b><br><span class="petit">{{ x.id }}</span></td>
-<td><form method="post" action="/utilisateurs/role" style="display:flex;gap:6px"><input type="hidden" name="uid" value="{{ x.id }}">
-<select name="role" {{ 'disabled' if x.id == moi.id }}>{% for k, v in roles.items() %}<option value="{{ k }}" {{ 'selected' if x.role == k }}>{{ v }}</option>{% endfor %}</select>
-<input type="text" name="portefeuille" value="{{ x.portefeuille }}" placeholder="portefeuille" style="width:110px">
-<button class="sec" type="submit">Enregistrer</button></form></td>
-<td>{{ x.portefeuille or '—' }}</td>
-<td>{{ 'défini' if x.pin else 'à choisir à la 1re connexion' }}</td>
-<td>{% if x.pin and x.id != moi.id %}<form method="post" action="/utilisateurs/reinitialiser"><input type="hidden" name="uid" value="{{ x.id }}"><button class="sec" type="submit">Réinitialiser le code</button></form>{% endif %}</td>
-</tr>{% endfor %}</tbody></table>
-<h3 style="margin-top:22px">Ajouter un utilisateur</h3>
-<form method="post" action="/utilisateurs/ajouter" class="barre">
-<input type="text" name="prenom" placeholder="Prénom" required> <input type="text" name="nom" placeholder="Nom">
-<select name="civilite"><option value="">—</option><option>Madame</option><option>Monsieur</option></select>
-<select name="role">{% for k, v in roles.items() %}{% if k != 'superadmin' %}<option value="{{ k }}">{{ v }}</option>{% endif %}{% endfor %}</select>
-<input type="text" name="portefeuille" placeholder="Portefeuille (recouvreuse)">
-<button type="submit">Ajouter</button></form>
-<p class="petit"><b>Accès :</b> Direction = tableau de bord, rapports (et leur mise à jour), encaissements, présentation, bilan, dossiers sensibles (lecture), PV.
-Administratrice (lecture) = tout voir, sans modifier la configuration, les données, la répartition ni les clôtures.
-Recouvreuse = son portefeuille : suggestions, courriers, dossiers sensibles, encaissements, fiches clients.</p>
+<div class="u-grille">
+{% for x in users %}<a class="u-carte" href="/utilisateurs/{{ x.id }}">
+ <span class="u-av" style="background:{{ x.couleur }}">{{ x.ini }}</span>
+ <span class="u-txt"><b>{{ x.affiche }}</b><small>{{ x.role_vrai }}{% if x.portefeuille %} · {{ x.portefeuille }}{% endif %}</small>
+ <small class="u-etat">{{ 'Droits personnalisés' if x.droits is iterable and x.droits is not string and x.id != moi.id else 'Droits du rôle' }} · {{ 'code défini' if x.pin else 'code à choisir' }}</small></span>
+ <span class="u-fl">›</span></a>{% endfor %}
+<a class="u-carte u-ajout" href="/utilisateurs/nouveau"><span class="u-av">+</span><span class="u-txt"><b>Ajouter un utilisateur</b><small>Nom, rôle, portefeuille et droits</small></span></a>
+</div>
+<style>
+.u-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-top:8px}
+.u-carte{display:flex;align-items:center;gap:12px;padding:14px 16px;border:1px solid var(--bord);border-radius:12px;background:#fff;color:inherit;text-decoration:none;transition:transform .15s,box-shadow .15s,border-color .15s}
+.u-carte:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(16,46,56,.1);border-color:#5fc4b8}
+.u-av{width:42px;height:42px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;background:#9aa8b5;font-size:16px}
+.u-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.u-txt small{color:#6b7685;font-size:12px}.u-etat{font-size:11px!important}
+.u-fl{font-size:22px;color:#9aa8b5}.u-ajout{border-style:dashed;background:transparent}
+.th-nuit .u-carte{background:#102530;border-color:#1C3A47}
+</style>
 {% endblock %}"""
+
+PAGE_UTILISATEUR = r"""{% extends 'base' %}{% block contenu %}
+<p><a href="/utilisateurs">← Utilisateurs</a></p>
+<h2>{{ 'Nouvel utilisateur' if nouveau else x.affiche }}</h2>
+{% if msg %}<div class="msg">{{ msg }}</div>{% endif %}{% if err %}<div class="err">{{ err }}</div>{% endif %}
+<form method="post" action="/utilisateurs/{{ 'nouveau' if nouveau else x.id }}" class="u-form">
+<div class="u-champs">
+ <label>Civilité<select name="civilite"><option value="">—</option>{% for c in ['Madame', 'Monsieur'] %}<option {{ 'selected' if x.civilite == c }}>{{ c }}</option>{% endfor %}</select></label>
+ <label>Prénom<input type="text" name="prenom" value="{{ x.prenom }}" required></label>
+ <label>Nom<input type="text" name="nom" value="{{ x.nom }}"></label>
+ <label>Rôle<select name="role" id="u-role" {{ 'disabled' if soi }}>{% for k, v in roles.items() %}{% if k != 'superadmin' or x.role == 'superadmin' %}<option value="{{ k }}" {{ 'selected' if x.role == k }}>{{ v }}</option>{% endif %}{% endfor %}</select></label>
+ <label>Portefeuille<select name="portefeuille"><option value="">— aucun —</option>{% for p in pics %}<option {{ 'selected' if x.portefeuille == p }}>{{ p }}</option>{% endfor %}</select></label>
+</div>
+{% if soi %}<p class="petit">C'est ton compte : tu gardes tous les droits (les autres te voient comme « Recouvreuse »).</p>
+{% else %}
+<h3>Droits</h3>
+<p class="petit">Cochés au départ selon le rôle. Décoche ou coche pour faire une exception à cette personne.</p>
+<table class="u-droits"><thead><tr><th>Section</th><th>Voir</th><th>Modifier</th></tr></thead><tbody>
+{% for k, lib, voir, modif in sections %}<tr><td><b>{{ lib }}</b></td>
+<td>{% if voir %}<label class="u-cb"><input type="checkbox" name="d" value="{{ k }}:voir" {{ 'checked' if k ~ ':voir' in dr }}> <span>{{ voir }}</span></label>{% else %}<span class="petit">—</span>{% endif %}</td>
+<td>{% if modif %}<label class="u-cb"><input type="checkbox" name="d" value="{{ k }}:modifier" {{ 'checked' if k ~ ':modifier' in dr }}> <span>{{ modif }}</span></label>{% else %}<span class="petit">—</span>{% endif %}</td></tr>{% endfor %}
+<tr><td><b>Portefeuilles</b></td><td colspan="2"><label class="u-cb"><input type="checkbox" name="d" value="tous_portefeuilles" {{ 'checked' if 'tous_portefeuilles' in dr }}> <span>Voir toute l'équipe (sinon : son portefeuille seulement)</span></label></td></tr>
+</tbody></table>
+<input type="hidden" name="droits_role" id="u-droits-role" value="">
+{% endif %}
+<div class="u-actions"><button type="submit">Enregistrer</button>
+{% if not nouveau and not soi %}<button type="submit" class="sec" onclick="document.getElementById('u-droits-role').value='1'">Revenir aux droits du rôle</button>{% endif %}</div>
+</form>
+{% if not nouveau and not soi %}
+<div class="u-zone">
+ <form method="post" action="/utilisateurs/{{ x.id }}/code"><button class="sec" type="submit" {{ 'disabled' if not x.pin }}>Réinitialiser le code</button>
+ <span class="petit">{{ 'La personne choisira un nouveau code à sa prochaine connexion.' if x.pin else 'Code pas encore choisi.' }}</span></form>
+ <form method="post" action="/utilisateurs/{{ x.id }}/supprimer"><label class="petit"><input type="checkbox" required> je confirme</label> <button class="sec u-suppr" type="submit">Supprimer cet utilisateur</button></form>
+</div>{% endif %}
+<script>
+(function(){var r=document.getElementById('u-role'),D={{ droits_roles|tojson }};if(!r)return;
+r.addEventListener('change',function(){var d=D[r.value]||[];document.querySelectorAll('.u-droits input[name=d]').forEach(function(c){c.checked=d.indexOf(c.value)>=0;});});})();
+</script>
+<style>
+.u-champs{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;margin:10px 0 6px}
+.u-champs label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:#6b7685}
+.u-droits{max-width:900px}.u-droits td{vertical-align:top}.u-cb{display:flex;gap:7px;align-items:flex-start;cursor:pointer}.u-cb span{font-size:12.5px}
+.u-actions{display:flex;gap:10px;margin:16px 0}
+.u-zone{display:flex;flex-wrap:wrap;gap:24px;align-items:center;border-top:1px solid var(--bord);padding-top:14px;margin-top:8px}
+.u-zone form{display:flex;gap:8px;align-items:center}.u-suppr{color:#b3261e!important}
+</style>
+{% endblock %}"""
+
 
 COULEURS = {'superadmin': '#3AA39A', 'admin': '#C99A3F', 'direction': '#135565', 'recouvreuse': '#3AA39A'}
 
@@ -292,9 +388,12 @@ def installer(app, rendre, m=None, ETAT=None):
     app.secret_key = cle_secrete()
     app.permanent_session_lifetime = dt.timedelta(days=30)
     app.jinja_loader.mapping['utilisateurs'] = PAGE_UTILISATEURS
+    app.jinja_loader.mapping['utilisateur'] = PAGE_UTILISATEUR
     gl = app.jinja_env.globals
     gl['kf_user'] = courant
-    gl['kf_peut'] = lambda url: peut(courant(), url)
+    gl['kf_peut'] = lambda url, methode='GET': peut(courant(), url, methode)
+    gl['kf_peut_un'] = lambda *urls: peut_un(courant(), urls)
+    gl['kf_sons'] = lambda: sons_actifs(courant())
     gl['kf_mot_du_jour'] = lambda: mot_du_jour(courant())
     gl['kf_initiales'] = lambda: initiales(courant() or {})
     gl['kf_role_lib'] = lambda: role_affiche((courant() or {}).get('role'))
@@ -313,14 +412,15 @@ def installer(app, rendre, m=None, ETAT=None):
         u = g.kf_user
         if not u:
             return redirect('/connexion')
-        if u['role'] == 'recouvreuse' and ETAT is not None:
-            mm = _re.match(r'^/(?:dossiers|client)/([^/]+)', chemin)
+        pf = portefeuille_force()
+        if pf and ETAT is not None:
+            mm = re.match(r'^/(?:dossiers|client)/([^/]+)', chemin)
             if mm and mm.group(1) not in ('nouveau', 'reprendre', 'excel', 'parametres', 'export', 'recap'):
                 cl = (getattr(ETAT.get('donnees'), 'clients', {}) or {}).get(mm.group(1))
-                if cl is not None and cl.get('responsable') != (u.get('portefeuille') or '(aucun)'):
+                if cl is not None and cl.get('responsable') != pf:
                     return (rendre('acces', titre='Accès réservé', page=''), 403)
         if not peut(u, chemin, request.method):
-            if request.method == 'GET' and chemin in ('/', '/tableau'):
+            if request.method == 'GET' and chemin in ('/', '/tableau') and accueil(u) != chemin:
                 return redirect(accueil(u))
             return (rendre('acces', titre='Accès réservé', page='') if 'acces' in app.jinja_loader.mapping else
                     ('Accès réservé', 403)), 403
@@ -367,53 +467,102 @@ def installer(app, rendre, m=None, ETAT=None):
         session.pop('kf_uid', None)
         return redirect('/connexion')
 
+    def _pics():
+        try:
+            from kapfay_local import RECOUVREUSES
+            p = list(RECOUVREUSES)
+        except Exception:
+            p = []
+        for y in lire():
+            if y.get('portefeuille') and y['portefeuille'] not in p:
+                p.append(y['portefeuille'])
+        return sorted(p)
+
     @app.route('/utilisateurs')
     def utilisateurs():
-        return rendre('utilisateurs', titre='Utilisateurs', page='utilisateurs', users=[_carte(x) for x in lire()],
-                      roles=ROLES, moi=courant(), msg=request.args.get('msg'))
+        return rendre('utilisateurs', titre='Utilisateurs', page='utilisateurs', moi=courant(), msg=request.args.get('msg'),
+                      users=[dict(_carte(x), role_vrai=ROLES.get(x['role'], x['role'])) for x in lire()])
 
-    @app.route('/utilisateurs/role', methods=['POST'])
-    def utilisateurs_role():
+    def _fiche(x, nouveau=False, **kw):
+        return rendre('utilisateur', titre='Utilisateurs', page='utilisateurs', x=dict(_carte(x), **{}) if not nouveau else x,
+                      nouveau=nouveau, soi=(not nouveau and x['id'] == courant()['id']), roles=ROLES, sections=SECTIONS,
+                      pics=_pics(), dr=sorted(droits(x)), droits_roles=DROITS_ROLE, msg=request.args.get('msg'), **kw)
+
+    @app.route('/utilisateurs/<uid>', methods=['GET', 'POST'])
+    def utilisateur(uid):
+        import unicodedata
+        nouveau = uid == 'nouveau'
         d = lire()
-        for y in d:
-            if y['id'] == request.form.get('uid') and y['id'] != courant()['id']:
-                if request.form.get('role') in ROLES:
-                    y['role'] = request.form['role']
-                y['portefeuille'] = (request.form.get('portefeuille') or '').strip().upper()
+        x = next((y for y in d if y['id'] == uid), None)
+        if nouveau:
+            x = dict(id='', prenom='', nom='', civilite='', role='recouvreuse', portefeuille='', pin='', droits=None)
+        elif not x:
+            return redirect('/utilisateurs')
+        if request.method == 'GET':
+            return _fiche(x, nouveau)
+        f = request.form
+        prenom = (f.get('prenom') or '').strip()
+        if not prenom:
+            return _fiche(x, nouveau, err='Le prénom est obligatoire.')
+        soi = not nouveau and x['id'] == courant()['id']
+        role = x['role'] if soi else (f.get('role') if f.get('role') in ROLES and f.get('role') != 'superadmin' else 'recouvreuse')
+        x.update(prenom=prenom, nom=(f.get('nom') or '').strip(), civilite=f.get('civilite') if f.get('civilite') in ('Madame', 'Monsieur') else '',
+                 portefeuille=(f.get('portefeuille') or '').strip().upper())
+        if not soi:
+            choisis = [v for v in f.getlist('d') if v in TOUS_DROITS]
+            meme = sorted(choisis) == sorted(DROITS_ROLE.get(role, []))
+            x['droits'] = None if (f.get('droits_role') or meme) else choisis     # None = droits du rôle
+            x['role'] = role
+        if nouveau:
+            base = re.sub(r'[^a-z0-9]', '', unicodedata.normalize('NFKD', prenom.lower()).encode('ascii', 'ignore').decode()) or 'utilisateur'
+            nid, i = base, 2
+            while any(y['id'] == nid for y in d) or nid in ('nouveau',):
+                nid, i = f'{base}{i}', i + 1
+            x['id'] = nid
+            d.append(x)
         ecrire(d)
-        return redirect(url_for('utilisateurs', msg='Enregistré.'))
+        msg = f"{prenom} ajouté(e) : la personne choisira son code à sa première connexion." if nouveau else 'Enregistré.'
+        return redirect(f"/utilisateurs/{x['id']}?msg={msg}" if not nouveau else f"/utilisateurs?msg={msg}")
 
-    @app.route('/utilisateurs/reinitialiser', methods=['POST'])
-    def utilisateurs_reinitialiser():
+    @app.route('/utilisateurs/<uid>/code', methods=['POST'])
+    def utilisateur_code(uid):
         d = lire()
         for y in d:
-            if y['id'] == request.form.get('uid'):
+            if y['id'] == uid and y['id'] != courant()['id']:
                 y['pin'] = ''
         ecrire(d)
-        return redirect(url_for('utilisateurs', msg='Code réinitialisé : la personne en choisira un nouveau à sa prochaine connexion.'))
+        return redirect(f'/utilisateurs/{uid}?msg=Code réinitialisé : la personne en choisira un nouveau à sa prochaine connexion.')
 
-    @app.route('/utilisateurs/ajouter', methods=['POST'])
-    def utilisateurs_ajouter():
-        import re
-        import unicodedata
+    @app.route('/utilisateurs/<uid>/supprimer', methods=['POST'])
+    def utilisateur_supprimer(uid):
         d = lire()
-        p = (request.form.get('prenom') or '').strip()
-        if not p:
-            return redirect(url_for('utilisateurs'))
-        base = re.sub(r'[^a-z0-9]', '', unicodedata.normalize('NFKD', p.lower()).encode('ascii', 'ignore').decode()) or 'utilisateur'
-        uid, i = base, 2
-        while any(y['id'] == uid for y in d):
-            uid, i = f'{base}{i}', i + 1
-        role = request.form.get('role') if request.form.get('role') in ROLES and request.form.get('role') != 'superadmin' else 'recouvreuse'
-        d.append(dict(id=uid, prenom=p, nom=(request.form.get('nom') or '').strip(), civilite=request.form.get('civilite', ''),
-                      role=role, portefeuille=(request.form.get('portefeuille') or '').strip().upper(), pin=''))
-        ecrire(d)
-        return redirect(url_for('utilisateurs', msg=f'{p} ajouté(e).'))
+        x = next((y for y in d if y['id'] == uid), None)
+        if x and x['id'] != courant()['id'] and x['role'] != 'superadmin':
+            ecrire([y for y in d if y['id'] != uid])
+            return redirect(f"/utilisateurs?msg={x['prenom']} n'a plus accès à KapFay.")
+        return redirect('/utilisateurs')
+
+    @app.route('/sons', methods=['POST'])
+    def sons():
+        u = courant()
+        if u:
+            d = lire()
+            for y in d:
+                if y['id'] == u['id']:
+                    y['sons'] = not sons_actifs(y)
+            ecrire(d)
+        return ('', 204)
+
+
+def sons_actifs(u):
+    if not u:
+        return False
+    return bool(u['sons']) if 'sons' in u else u['role'] == 'superadmin'
 
 
 def portefeuille_force():
-    """Portefeuille imposé (recouvreuse) ou None (accès à toute l'équipe)."""
+    """Portefeuille imposé (si la personne ne voit pas toute l'équipe) ou None."""
     u = courant()
-    if u and u['role'] == 'recouvreuse':
+    if u and u['role'] != 'superadmin' and PORTEFEUILLES not in droits(u):
         return u.get('portefeuille') or '(aucun)'
     return None
