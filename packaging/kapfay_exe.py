@@ -1,8 +1,7 @@
 # -*- coding: utf-8 -*-
 """Point d'entrée de KapFay.exe (version installée).
 
-Python et toutes les bibliothèques sont inclus dans l'exe ; le code de KapFay reste en fichiers .py dans
-_internal\\app (lisibles, remplacés à chaque mise à jour). Les données du cabinet sont dans le dossier de
+Python, les bibliothèques et le code de KapFay sont compilés dans l'exe : aucun fichier .py sur le PC. Les données du cabinet sont dans le dossier de
 travail (voir kapfay_chemins.py), jamais dans le dossier d'installation.
 
 KapFay.exe --verifier : contrôle utilisé pendant la fabrication de l'installateur (toutes les bibliothèques,
@@ -14,11 +13,8 @@ import sys
 import tempfile
 import traceback
 
-if getattr(sys, 'frozen', False):
-    APP = os.path.join(sys._MEIPASS, 'app')
-else:
-    APP = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-sys.path.insert(0, APP)
+if not getattr(sys, 'frozen', False):          # lancement depuis les sources (développement)
+    sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
 
 def verifier():
@@ -56,5 +52,7 @@ def verifier():
 
 if '--verifier' in sys.argv:
     verifier()
+elif getattr(sys, 'frozen', False):
+    import kapfay_lanceur  # noqa: F401  (le lanceur s'exécute à l'import)
 else:
-    runpy.run_path(os.path.join(APP, 'kapfay.pyw'), run_name='__main__')
+    runpy.run_path(os.path.join(os.path.dirname(__file__), '..', 'kapfay.pyw'), run_name='__main__')

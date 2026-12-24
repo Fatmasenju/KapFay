@@ -34,3 +34,4 @@ desktop.ini
 build/
 dist/
 packaging/version_info.txt
+packaging/kapfay_lanceur.py
