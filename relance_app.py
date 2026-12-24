@@ -136,7 +136,7 @@ def erreur_generale(e):
 
 def version_code():
     ici = os.path.dirname(os.path.abspath(__file__))
-    return '-'.join(str(int(os.path.getmtime(os.path.join(ici, f)))) for f in ('relance_app.py', 'moteur.py', 'docx_outils.py', 'kapfay_rapports.py', 'rec_moteur.py', 'rec_maj.py', 'rec_rapport.py', 'rec_flux.py', 'rec_kpi.py', 'rec_relances.py', 'rec_synthese.py', 'rec_styles.py', 'kapfay_presentation.py', 'kapfay_pv.py', 'kapfay_echanges.py', 'kapfay_fiche.py', 'kapfay_dossiers.py', 'dossiers_calcul.py', 'dossiers_documents.py', 'kapfay_cloture.py', 'kapfay_envoi_factures.py', 'kapfay_import.py', 'assets/pv/pv_rapport.html', 'kapfay_indicateurs.py', 'kapfay_credits.py', 'rec_objectif.py', 'kapfay_repartition.py', 'kapfay_encaissements.py', 'kapfay_bilan.py', 'kapfay_tableau.py', 'kapfay_themes.py', 'kapfay_chemins.py')
+    return '-'.join(str(int(os.path.getmtime(os.path.join(ici, f)))) for f in ('relance_app.py', 'moteur.py', 'docx_outils.py', 'kapfay_rapports.py', 'rec_moteur.py', 'rec_maj.py', 'rec_rapport.py', 'rec_flux.py', 'rec_kpi.py', 'rec_relances.py', 'rec_synthese.py', 'rec_styles.py', 'kapfay_presentation.py', 'kapfay_pv.py', 'kapfay_echanges.py', 'kapfay_fiche.py', 'kapfay_dossiers.py', 'dossiers_calcul.py', 'dossiers_documents.py', 'kapfay_cloture.py', 'kapfay_envoi_factures.py', 'kapfay_import.py', 'assets/pv/pv_rapport.html', 'kapfay_indicateurs.py', 'kapfay_credits.py', 'rec_objectif.py', 'kapfay_repartition.py', 'kapfay_encaissements.py', 'kapfay_bilan.py', 'kapfay_tableau.py', 'kapfay_themes.py', 'kapfay_chemins.py', 'kapfay_utilisateurs.py', 'kapfay_kapbot.py')
                     if os.path.exists(os.path.join(ici, f)))
 
 
@@ -237,6 +237,12 @@ nav summary:hover{color:#cfe1e6}
 nav .pastille{min-width:20px;text-align:center;border-radius:9px;font-size:10.5px;font-weight:600;padding:1px 6px;background:rgba(255,255,255,.14);color:#e6f0f2;margin-left:auto;letter-spacing:0}
 nav .pastille.rouge{background:#d64541;color:#fff}
 nav .sep{height:1px;background:rgba(255,255,255,.12);margin:8px 16px}
+nav .kf-moi{display:flex;align-items:center;gap:9px;padding:10px 14px;border-top:1px solid rgba(255,255,255,.1)}
+nav .kf-moi .kf-av{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;flex:none}
+nav .kf-moi div{flex:1;min-width:0}nav .kf-moi b{display:block;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}nav .kf-moi small{font-size:11px;color:#86a5ae}
+nav .kf-moi a{margin:0;padding:4px 7px;font-size:15px}
+.kf-bienvenue{display:flex;align-items:center;gap:12px;background:linear-gradient(90deg,#eef7f8,#fff);border:1px solid #cfe1e6;border-radius:10px;padding:10px 14px;margin-bottom:14px;animation:kf-entree .35s ease-out}
+.th-nuit .kf-bienvenue{background:#102530;border-color:#1C3A47}.th-editorial .kf-bienvenue{background:#FFFDF8;border-color:#E6DCCB}
 main{margin-left:224px;padding:22px 28px 80px;animation:kf-entree .25s ease-out}
 @keyframes kf-entree{from{opacity:.0;transform:translateY(4px)}to{opacity:1;transform:none}}
 #kf-charge{position:fixed;top:0;left:0;height:3px;width:0;background:linear-gradient(90deg,#5fc4b8,#c9a35a);z-index:50;transition:width 8s cubic-bezier(.1,.7,.2,1),opacity .3s;opacity:0}
@@ -292,7 +298,7 @@ a{color:var(--bleu2)}
 'modeles':'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/>',
 'param':'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
 }[n]|safe }}</svg>{% endmacro %}
-{% macro lien(url, cle, n, lib, badge=none, rouge=false) %}<a href="{{ url }}" class="{{ 'on' if page==cle }}">{{ ico(n) }}<span>{{ lib }}</span>{% if badge %}<span class="pastille{{ ' rouge' if rouge }}">{{ badge }}</span>{% endif %}</a>{% endmacro %}
+{% macro lien(url, cle, n, lib, badge=none, rouge=false) %}{% if kf_peut is not defined or kf_peut(url) %}<a href="{{ url }}" class="{{ 'on' if page==cle }}">{{ ico(n) }}<span>{{ lib }}</span>{% if badge %}<span class="pastille{{ ' rouge' if rouge }}">{{ badge }}</span>{% endif %}</a>{% endif %}{% endmacro %}
 {% set _pc = page in ['n1','n2','n3','n4','n5','lots','effi'] %}
 {% set _cf = page in ['donnees','modeles','param'] %}
 <nav>
@@ -306,29 +312,30 @@ a{color:var(--bleu2)}
 {% if tableau_actif is defined %}{{ lien('/tableau', 'tableau', 'kpi', 'Tableau de bord') }}{% endif %}
 {{ lien(url_for('suggestions'), 'sugg', 'sugg', 'Suggestions', compte_niveaux.values()|sum or none) }}
 {% if dossiers_nb_alertes is defined %}{% set _nbds = dossiers_nb_alertes() %}{{ lien('/dossiers', 'dossiers', 'dossiers', 'Dossiers sensibles', _nbds, true) }}{% endif %}
-<details class="grp" data-g="relances" {{ 'open data-force' if _pc }}><summary>Relances</summary>
+{% if kf_peut is not defined or kf_peut('/lots') %}<details class="grp" data-g="relances" {{ 'open data-force' if _pc }}><summary>Relances</summary>
 {% for n, lib in niveaux.items() %}{{ lien(url_for('courrier', n=n), 'n%d'|format(n), 'mail', 'Courrier %d'|format(n), compte_niveaux.get(n, 0)) }}{% endfor %}
 {{ lien(url_for('lots'), 'lots', 'lots', 'Lots générés') }}
 {{ lien(url_for('efficacite'), 'effi', 'effi', 'Efficacité des relances') }}
-</details>
-<details class="grp" data-g="pilotage" open><summary>Pilotage</summary>
+</details>{% endif %}
+{% if kf_peut is not defined or kf_peut('/encaissements') %}<details class="grp" data-g="pilotage" open><summary>Pilotage</summary>
 {{ lien(url_for('rapports'), 'rapports', 'kpi', 'Rapports & KPI') }}
 {% if encaissements_actif is defined %}{{ lien('/encaissements', 'encaissements', 'effi', 'Encaissements') }}{% endif %}
 {{ lien(url_for('presentation'), 'presentation', 'pres', 'Présentation direction') }}
 {% if bilan_actif is defined %}{{ lien('/bilan', 'bilan', 'modeles', 'Bilan annuel') }}{% endif %}
-</details>
-<details class="grp" data-g="mois" open><summary>Fin de mois</summary>
+</details>{% endif %}
+{% if kf_peut is not defined or kf_peut('/cloture') %}<details class="grp" data-g="mois" open><summary>Fin de mois</summary>
 {% if envoi_factures_actif is defined %}{{ lien('/envoi-factures', 'envoi_factures', 'envoi', 'Envoi des factures') }}{% endif %}
 {% if cloture_a_faire is defined %}{{ lien('/cloture', 'cloture', 'cloture', 'Clôture du mois', '!' if cloture_a_faire() else none, true) }}{% endif %}
-</details>
-<details class="grp" data-g="juridique" open><summary>Juridique</summary>
+</details>{% endif %}
+{% if kf_peut is not defined or kf_peut('/pv') %}<details class="grp" data-g="juridique" open><summary>Juridique</summary>
 {{ lien(url_for('pv'), 'pv', 'pv', 'PV AGO / AGE') }}
-</details>
-<details class="grp" data-g="config" {{ 'open data-force' if _cf }}><summary>Configuration</summary>
+</details>{% endif %}
+{% if kf_peut is not defined or kf_peut('/donnees') %}<details class="grp" data-g="config" {{ 'open data-force' if _cf or page == 'utilisateurs' }}><summary>Configuration</summary>
 {{ lien(url_for('donnees'), 'donnees', 'donnees', 'Données') }}
 {{ lien(url_for('modeles'), 'modeles', 'modeles', 'Modèles de courrier') }}
 {{ lien(url_for('parametres'), 'param', 'param', 'Paramètres') }}
-</details>
+{{ lien('/utilisateurs', 'utilisateurs', 'param', 'Utilisateurs') if kf_user is defined }}
+</details>{% endif %}
 </div>
 <script>
 (function(){try{var k='kapfay_menu';var st=JSON.parse(localStorage.getItem(k)||'{}');
@@ -336,10 +343,12 @@ document.querySelectorAll('nav details.grp').forEach(function(d){var g=d.dataset
  if(!d.hasAttribute('data-force')&&g in st){d.open=st[g];}
  d.querySelector('summary').addEventListener('click',function(){st[g]=!d.open;try{localStorage.setItem(k,JSON.stringify(st));}catch(e){}});});}catch(e){}})();
 </script>
+{% if kf_user is defined and kf_user() %}<div class="kf-moi"><span class="kf-av" style="background:{{ kf_couleur() }}">{{ kf_initiales() }}</span><div><b>{{ kf_user().prenom }} {{ kf_user().nom }}</b><small>{{ kf_role_lib() }}</small></div><a href="/deconnexion" title="Changer d'utilisateur" aria-label="Changer d'utilisateur">⇄</a></div>{% endif %}
 {% if kf_selecteur_theme is defined %}{{ kf_selecteur_theme()|safe }}{% endif %}
 </nav>
 <div id="kf-charge"></div>
 <main>
+{% if kf_bienvenue is defined %}{% set _bv = kf_bienvenue() %}{% if _bv %}<div class="kf-bienvenue" role="status"><span style="width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;flex:none;background:{{ kf_couleur() }}">{{ kf_initiales() }}</span><div>{{ _bv }}</div></div>{% endif %}{% endif %}
 {% if dn.erreurs %}<div class="err">{% for e in dn.erreurs %}{{ e }}<br>{% endfor %}<a href="{{ url_for('donnees') }}">Aller à la page Données</a></div>{% endif %}
 {% block contenu %}{% endblock %}
 </main>
@@ -396,16 +405,17 @@ document.querySelectorAll('form').forEach(f=>{const a=f.getAttribute('action')||
  document.body.appendChild(o);f.querySelectorAll('button').forEach(b=>b.disabled=true);});});
 document.querySelectorAll('th[data-tri]').forEach(th=>th.addEventListener('click',()=>trier(th)));
 majCompte();
-</script>{% if kf_decorations is defined %}{{ kf_decorations()|safe }}{% endif %}</body></html>"""
+</script>{% if kf_decorations is defined %}{{ kf_decorations()|safe }}{% endif %}{% if kf_user is defined and kf_user() and kf_widget is defined %}{{ kf_widget()|safe }}{% endif %}</body></html>"""
 
 FILTRES = r"""
 <form class="barre" method="get">
- <label>Responsable</label>
+{% if kf_user is defined and kf_user() and kf_user().role == 'recouvreuse' %} <label>Portefeuille</label> <b>{{ resp }}</b><input type="hidden" name="resp" value="{{ resp }}">
+{% else %} <label>Responsable</label>
  <select name="resp" onchange="this.form.submit()">
   <option value="">Tous</option>
   {% for r in responsables %}<option {{ 'selected' if r==resp }}>{{ r }}</option>{% endfor %}
   <option value="(aucun)" {{ 'selected' if resp=='(aucun)' }}>(sans responsable)</option>
- </select>
+ </select>{% endif %}
  {% block filtres_extra %}{% endblock %}
  <label>Rechercher</label><input type="text" id="recherche" placeholder="client, code…" oninput="filtrer(this.value)">
  <a class="btn sec" style="margin-left:auto" href="#" onclick="exporter();return false" title="Exporte la liste affichée, avec tes filtres">⬇ Exporter en Excel</a>
@@ -677,6 +687,13 @@ def filtrer_resp(clients, resp):
 
 
 def resp_courant():
+    try:
+        import kapfay_utilisateurs as _KU
+        _p = _KU.portefeuille_force()
+        if _p:
+            return _p
+    except Exception:
+        pass
     cfg = ETAT['cfg'] or {}
     if 'resp' in request.args:
         r = request.args.get('resp', '')
@@ -1448,6 +1465,28 @@ except Exception:
     try:
         with open(os.path.join(ICI_DONNEES, 'kapfay.log'), 'a', encoding='utf-8') as _h:
             _h.write(time.strftime('%Y-%m-%d %H:%M:%S') + ' ERREUR module encaissements\n' + _tb.format_exc() + '\n')
+    except Exception:
+        pass
+
+# Utilisateurs, rôles et accès ; KapBot (assistant en bas à droite)
+try:
+    import kapfay_utilisateurs  # noqa: E402
+    kapfay_utilisateurs.installer(app, rendre, m, ETAT)
+    import kapfay_kapbot  # noqa: E402
+    kapfay_kapbot.installer(app, rendre, m, ETAT)
+    app.jinja_env.globals['kf_widget'] = lambda: kapfay_kapbot.WIDGET
+
+    def _bienvenue():
+        from flask import session as _s
+        if _s.pop('kf_bienvenue', False):
+            return kapfay_utilisateurs.mot_du_jour(kapfay_utilisateurs.courant())
+        return ''
+    app.jinja_env.globals['kf_bienvenue'] = _bienvenue
+except Exception:
+    import traceback as _tb
+    try:
+        with open(os.path.join(ICI_DONNEES, 'kapfay.log'), 'a', encoding='utf-8') as _h:
+            _h.write(time.strftime('%Y-%m-%d %H:%M:%S') + ' ERREUR module utilisateurs\n' + _tb.format_exc() + '\n')
     except Exception:
         pass
 

@@ -195,6 +195,11 @@ def installer(app, rendre, m, ETAT):
     def encaissements():
         vue = request.args.get('vue') or 'mois'
         pic = (request.args.get('pic') or '').upper()
+        try:
+            import kapfay_utilisateurs as _KU
+            pic = _KU.portefeuille_force() or pic
+        except Exception:
+            pass
         from kapfay_local import RECOUVREUSES
         pics = sorted(RECOUVREUSES)
         a, err, dext = None, None, ''

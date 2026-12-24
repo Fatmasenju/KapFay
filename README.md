@@ -22,6 +22,20 @@ KapFay tourne en local sur un PC Windows. **Aucune donnée n'est envoyée sur in
 | Choix du dossier de travail | `%APPDATA%\KapFay\emplacement.json` | trouvé automatiquement la première fois |
 | Thème et décorations | `recouvrement\apparence.json` dans le dossier de travail | |
 
+## Utilisateurs et accès
+
+À l'ouverture, chacun choisit son nom puis son code (choisi à la première connexion, enregistré chiffré dans `recouvrement/utilisateurs.json`).
+
+| Rôle | Qui | Ce qu'il voit |
+|---|---|---|
+| Super-administratrice | Fatma | Tout, plus la page **Utilisateurs** (ajouter, changer un rôle, réinitialiser un code) |
+| Administratrice (lecture) | Madame Hai Dang | Toutes les pages ; peut mettre à jour les rapports, la présentation et le bilan, mais pas la configuration, les données, la répartition ni les clôtures |
+| Direction | M. Radoine Kreaime, M. Rayan Darwiche | Tableau de bord, rapports, encaissements, présentation, bilan, dossiers sensibles, PV |
+| Recouvreuse | Fary, Maya, Seynabou | Son portefeuille seulement : suggestions, courriers, dossiers sensibles, encaissements, fiches clients |
+
+**KapBot** (en bas à droite) répond aux questions de chacun à partir des données de KapFay, sans rien envoyer sur Internet.
+Ces accès organisent le travail dans l'application ; les fichiers eux-mêmes restent protégés par les droits Windows / OneDrive.
+
 ## Installer
 
 1. Télécharger `KapFay-Setup-x.y.z.exe` dans l'onglet **Releases** du dépôt.

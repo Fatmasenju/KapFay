@@ -473,7 +473,7 @@ def rapport_cloture(f_factures, annee, mois, dossier, f_params=None):
     return nom, {k: len(r[k]) for k in ('non_recues', 'a_corriger', 'non_envoyees', 'pas_factures')}
 
 
-BANDEAU = r"""{% set rp = envoi_factures_rappel() %}{% if rp %}<div style="display:flex;gap:10px;align-items:center;background:#fff;border:1px solid #f3d9a8;border-left:5px solid #ef8f00;border-radius:8px;padding:10px 14px;margin-bottom:14px">
+BANDEAU = r"""{% set rp = envoi_factures_rappel() if (kf_peut is not defined or kf_peut('/envoi-factures')) else none %}{% if rp %}<div style="display:flex;gap:10px;align-items:center;background:#fff;border:1px solid #f3d9a8;border-left:5px solid #ef8f00;border-radius:8px;padding:10px 14px;margin-bottom:14px">
 <b>📬 Les factures de {{ rp.mois }} sont générées</b><span class="petit">Déposez l'extract Guindy « Detail Transaction Mails » pour voir quels clients ne les ont pas reçues.</span>
 <a class="btn" style="margin-left:auto" href="/envoi-factures">Déposer</a></div>{% endif %}"""
 

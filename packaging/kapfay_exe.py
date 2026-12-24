@@ -35,9 +35,11 @@ def verifier():
         moteur.charger_donnees(moteur.charger_config())   # chemin réel de chargement (cache compris)
         relance_app.charger()
         c = relance_app.app.test_client()
+        with c.session_transaction() as s_:      # vérification avec tous les droits, sans toucher aux codes des utilisateurs
+            s_['kf_uid'] = 'fatma'
         erreurs = []
         for r in sorted({r.rule for r in relance_app.app.url_map.iter_rules() if 'GET' in r.methods and '<' not in r.rule}):
-            if r in ('/quitter',) or 'export' in r:
+            if r in ('/quitter', '/deconnexion') or 'export' in r:
                 continue
             code = c.get(r).status_code
             if code >= 500:

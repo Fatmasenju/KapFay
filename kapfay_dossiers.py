@@ -414,9 +414,16 @@ def vue(code, x, dn=None, aujourd_hui=None):
 
 def toutes_les_vues(dn=None):
     res = []
+    try:
+        import kapfay_utilisateurs as _KU
+        _pf = _KU.portefeuille_force()
+    except Exception:
+        _pf = None
     for code, x in tous().items():
         try:
-            res.append(vue(code, x, dn))
+            v_ = vue(code, x, dn)
+            if not _pf or v_.get('responsable') == _pf:
+                res.append(v_)
         except Exception:
             logging.exception('Dossier %s', code)
     return res
